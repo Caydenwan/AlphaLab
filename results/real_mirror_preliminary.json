@@ -1,0 +1,147 @@
+{
+  "status": "preliminary real historical research; source mirror, not freshly downloaded official ZIP",
+  "retrieval": {
+    "repository": "https://github.com/anshhkrishna/factor-zoo-postpublication",
+    "manifest": "https://github.com/anshhkrishna/factor-zoo-postpublication/blob/main/data/MANIFEST.tsv",
+    "mirror_retrieval_utc": "2026-08-14T20:32Z",
+    "crsp_vintage": "202606",
+    "files": [
+      {
+        "name": "25_Portfolios_5x5.csv",
+        "bytes": 2332849,
+        "sha256": "0777e37a089befee86f2e126e42898825479627db50bd02492491f9f87b20b9e",
+        "months": 1200,
+        "first": "1926-07",
+        "last": "2026-06"
+      },
+      {
+        "name": "F-F_Research_Data_5_Factors_2x3.csv",
+        "bytes": 51185,
+        "sha256": "6973d875fd92308133f1569a3318e1e95e22b2b506ed8f5815245b8b4ad9eecb",
+        "months": 756,
+        "first": "1963-07",
+        "last": "2026-06"
+      },
+      {
+        "name": "F-F_Momentum_Factor.csv",
+        "bytes": 21608,
+        "sha256": "193eef112a0327a90e9759dc226afc7755fa86b39b38b50c6db0ec47860763cb",
+        "months": 1194,
+        "first": "1927-01",
+        "last": "2026-06"
+      }
+    ],
+    "verification": "All three complete CSV contents matched the mirror manifest byte counts and SHA-256; not independently matched against a fresh official download. Raw bytes were retrieved in connector runtime, not persisted in local Python container."
+  },
+  "universe": "25 value-weighted size/book-to-market research portfolios; not individual stocks or executable instruments",
+  "common_months": 756,
+  "common_first": "1963-07",
+  "common_last": "2026-06",
+  "splits": {
+    "training": [
+      "1964-07",
+      "2001-08",
+      446
+    ],
+    "validation": [
+      "2001-09",
+      "2014-01",
+      149
+    ],
+    "test": [
+      "2014-02",
+      "2026-06",
+      149
+    ]
+  },
+  "method": "Independent JavaScript reproduction of V2 core long-only chronological selection, average-rank IC, drifted holdings, 10 bps gross traded-notional costs, normal-approximation HAC inference and FF5+Momentum active return regression. Full Python CLI, bootstrap and parity on this dataset not run.",
+  "train_ic": {
+    "momentum": 0.09832367663304681,
+    "lowvol": 0.011998288753991608,
+    "reversal": -0.12461298911648587
+  },
+  "shrunk_weights": {
+    "momentum": 0.6122881541379129,
+    "lowvol": 0.22104517919542038,
+    "reversal": 0.16666666666666666
+  },
+  "validation_annual_active": {
+    "momentum": 0.016448970392902273,
+    "lowvol": -0.016245342948644603,
+    "reversal": -0.05655393853655951,
+    "composite": -0.008391879951237455,
+    "shrunk_ic": 0.013212072301924708
+  },
+  "selected": "momentum",
+  "strategy": {
+    "cagr": 0.13499387748389435,
+    "vol": 0.18148190670189102,
+    "sharpe": 0.6898777953038028,
+    "max_drawdown": -0.2403410652356015,
+    "annual_gross_turnover": 6.498978702170158
+  },
+  "benchmark": {
+    "cagr": 0.11737563595610401,
+    "vol": 0.18619862354953717,
+    "sharpe": 0.5937642689567463,
+    "max_drawdown": -0.30837548282511473,
+    "annual_gross_turnover": 0.30529701847994095
+  },
+  "active_annual_arithmetic": 0.014627716437115159,
+  "active_ci95": [
+    -0.02730400859036264,
+    0.05655944146459296
+  ],
+  "active_p": 0.4941403210075227,
+  "ic": {
+    "1": {
+      "mean": 0.018884873515745998,
+      "icir": 0.043813156098279814,
+      "p": 0.5901388883235994,
+      "holm_p": 1
+    },
+    "3": {
+      "mean": 0.011020408163265306,
+      "holm_p": 1
+    },
+    "6": {
+      "mean": 0.018835470085470082,
+      "holm_p": 1
+    },
+    "12": {
+      "mean": -0.007107023411371241,
+      "holm_p": 1
+    }
+  },
+  "active_ff6": {
+    "annual_alpha": 0.007606605286482133,
+    "ci95": [
+      -0.03379486723924606,
+      0.049008077812210324
+    ],
+    "p": 0.718772430624854,
+    "betas": {
+      "Mkt-RF": 0.015641956085094166,
+      "SMB": -0.1598382869770578,
+      "HML": 0.00811814969368757,
+      "RMW": -0.20499861058223995,
+      "CMA": 0.23330185403360465,
+      "Mom": 0.1958241558459149
+    },
+    "r2": 0.3109306023504602
+  },
+  "cost_sensitivity_annual_active": {
+    "0": 0.02082139812080536,
+    "10": 0.014627716437115159,
+    "25": 0.00532969542063073,
+    "50": -0.010191736035083443
+  },
+  "evidence_gate": {
+    "positive_validation": true,
+    "positive_ic_holm": false,
+    "positive_active_hac": false,
+    "positive_active_ff6": false,
+    "positive_active_25bps": true,
+    "passed": false
+  }
+}
