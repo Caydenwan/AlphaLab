@@ -113,3 +113,15 @@ def test_residual_momentum_removes_factor_moves():
     r = R2.residual_momentum(m, fac).iloc[-1]
     assert abs(r['BETA']) < 1e-6 or np.isnan(r['BETA'])
     assert np.isfinite(r['DRIFT'])
+
+
+def test_residual_momentum_aligns_trading_day_month_ends():
+    """Returns are stamped on the last trading day; factors on the calendar month end. They must still line up."""
+    from alphalab.v3 import round2 as R2
+    rng = np.random.default_rng(1)
+    cal = pd.date_range('2000-01-31', periods=48, freq='ME')
+    fac = pd.DataFrame({'MKT': rng.normal(0.01, 0.04, 48), 'SMB': rng.normal(0, 0.02, 48), 'HML': rng.normal(0, 0.02, 48), 'RF': 0.001}, index=cal)
+    trade = pd.date_range('2000-01-31', periods=48, freq='BME')
+    m = pd.DataFrame({'A': rng.normal(0.01, 0.06, 48)}, index=trade)
+    r = R2.residual_momentum(m, fac)
+    assert r['A'].notna().sum() == 48 - 36 + 1

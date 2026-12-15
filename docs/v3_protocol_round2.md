@@ -43,3 +43,10 @@ before the portfolio run.
   signals also 2000-2026.
 * Portfolio: design and holdout as in round 1; win only if holdout t >= 2.24.
 * Live paper portfolio: weights at each month end from 2026-12-31, return and active return as months pass.
+
+## Correction R2-1 (2026-12-15, before the selection was frozen)
+The first design-stage run showed RESMOM with 0% coverage. Cause: monthly stock returns are stamped on the
+last trading day and the French factors on the calendar month end, so the dates never matched and every
+regression window was skipped. Fixed by aligning both on the calendar month; a test now covers it. The
+signal definition is unchanged, no holdout (2018+) number was computed or viewed, and the selection rule
+is applied to the rerun. The other four signals' design statistics did not change with this fix.

@@ -112,7 +112,10 @@ def ff3() -> pd.DataFrame:
 def residual_momentum(mret: pd.DataFrame, fac: pd.DataFrame, window: int = 36) -> pd.DataFrame:
     """RESMOM at month end t: residuals of a 36-month FF3 regression ending at t, summed over t-11..t-1
     and divided by their standard deviation (Blitz, Huij and Martens 2011)."""
-    fac = fac.reindex(mret.index)
+    # monthly returns are stamped on the last trading day, French factors on the calendar month end
+    fac = fac.copy()
+    fac.index = fac.index.to_period('M')
+    fac = fac.reindex(mret.index.to_period('M'))
     X = np.c_[np.ones(len(fac)), fac[['MKT', 'SMB', 'HML']].to_numpy()]
     rf = fac['RF'].to_numpy()
     out = pd.DataFrame(np.nan, index=mret.index, columns=mret.columns)
@@ -157,7 +160,8 @@ def add_signals(p: pd.DataFrame, mret: pd.DataFrame, fr: pd.DataFrame, ex: pd.Da
         ia_c = np.nan_to_num(c.map(ia).to_numpy(float))
         intv = (be_c + ia_c) / mcap
         g['INT_VALUE'] = np.where(be_c + ia_c > 0, intv, np.nan)
-        roe = c.map(ni).to_numpy(float) / be_c
+        with np.errstate(divide='ignore', invalid='ignore'):
+            roe = c.map(ni).to_numpy(float) / be_c
         roe[be_c <= 0] = np.nan
         q_parts = [zscore(pd.Series(c.map(gp).to_numpy(float) / at_c, index=g.index)),
                    zscore(pd.Series(roe, index=g.index)),
