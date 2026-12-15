@@ -96,6 +96,16 @@ def run() -> None:
         grown = w * (1 + fwd)
         prev = grown / grown.sum()
     R = pd.DataFrame(rows).set_index('date')
+    # data check: our cap-weighted benchmark against the S&P 500 index itself
+    idx = data.market_index()
+    ix = idx.groupby(idx.index.to_period('M')).last()
+    ix.index = ix.index.to_timestamp('M')
+    ixr = ix.pct_change().shift(-1).reindex(R.index)            # next month's index return, aligned like 'bench'
+    check = pd.DataFrame({'bench': R['bench'], 'index': ixr}).dropna()
+    for t in (R.index[0], R.index[len(R) // 2], R.index[-1]):
+        g = p[p.date == t]
+        top = (g.set_index('ticker')['mcap'] / g['mcap'].sum()).nlargest(10)
+        print('top benchmark weights', t.date(), {k: round(v, 3) for k, v in top.items()})
     def stats(x: pd.DataFrame) -> dict:
         a = x['active']
         te = a.std() * np.sqrt(12)
@@ -111,6 +121,8 @@ def run() -> None:
            'attribution_holdout_ann': {c[4:]: float(R.loc[HOLDOUT:, c].mean() * 12) for c in att_cols},
            'avg_active_exposure_holdout': {k: float(R.loc[HOLDOUT:, f'exp_{k}'].mean()) for k in STYLES},
            'bias': {k: {'stat': float(np.nanstd(v)), 'n': int(np.isfinite(v).sum())} for k, v in bias.items()},
+           'benchmark_check': {'corr_with_sp500': float(check.corr().iloc[0, 1]), 'bench_ann': float(check['bench'].mean() * 12),
+                               'sp500_price_ann': float(check['index'].mean() * 12), 'te_vs_sp500': float((check['bench'] - check['index']).std() * np.sqrt(12))},
            'bias_band_95': [1 - 1.96 * np.sqrt(1 / (2 * len(R))), 1 + 1.96 * np.sqrt(1 / (2 * len(R)))],
            'series': {'date': [str(d.date()) for d in R.index], 'active': R['active'].round(6).tolist(),
                       'port': R['port'].round(6).tolist(), 'bench': R['bench'].round(6).tolist(), 'te_forecast': R['te_forecast'].round(6).tolist()}}
