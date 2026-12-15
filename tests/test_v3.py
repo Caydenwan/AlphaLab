@@ -66,3 +66,13 @@ def test_zscore_winsorises_and_standardises():
     z = factors.zscore(x)
     assert z.mean() == pytest.approx(0, abs=1e-12) and z.std() == pytest.approx(1)
     assert z.max() < 3
+
+
+def test_fundamentals_respect_the_reporting_lag():
+    from alphalab.v3 import fundamentals as F
+    f = pd.DataFrame({'cik': [1, 1], 'item': ['BE', 'BE'], 'end': pd.to_datetime(['2015-12-31', '2016-03-31']),
+                      'val': [100.0, 120.0]})
+    f['known'] = f['end'] + pd.Timedelta(days=F.LAG_DAYS)
+    assert F.latest_known(f, 'BE', pd.Timestamp('2016-03-31')).empty           # Dec 2015 book not public yet
+    assert F.latest_known(f, 'BE', pd.Timestamp('2016-05-31'))[1] == 100.0
+    assert F.latest_known(f, 'BE', pd.Timestamp('2016-07-31'))[1] == 120.0

@@ -45,7 +45,9 @@ def summary(ic: pd.Series, qr: pd.DataFrame) -> dict:
     mono = qr.mean().is_monotonic_increasing
     return {'months': int(len(ic)), 'mean_ic': float(ic.mean()), 'ic_std': float(ic.std()),
             'icir': float(ic.mean() / ic.std()), 't_nw': nw_t(ic.to_numpy()), 'share_positive': float((ic > 0).mean()),
-            'q_means': {int(k): float(v) for k, v in qr.mean().items()}, 'spread_mean': float(spread.mean()),
+            'q_means': {int(k): float(v) for k, v in qr.mean().items()},
+            'q_sharpe': {int(k): float(qr[k].mean() / qr[k].std() * np.sqrt(12)) for k in qr.columns},
+            'q_vol': {int(k): float(qr[k].std() * np.sqrt(12)) for k in qr.columns}, 'spread_mean': float(spread.mean()),
             'spread_ann': float(spread.mean() * 12), 'spread_t_nw': nw_t(spread.to_numpy()), 'monotonic': bool(mono)}
 
 

@@ -13,7 +13,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from alphalab.v3 import data, evaluate, factors  # noqa: E402
+from alphalab.v3 import data, evaluate, factors, fundamentals  # noqa: E402
 
 OUT = ROOT / 'results' / 'v3'
 PERIODS = {'2000-2026': ('2000-01-01', None), '2000-2009': ('2000-01-01', '2009-12-31'),
@@ -49,10 +49,28 @@ def main() -> None:
             decay[k] = float(evaluate.rank_ic(p2, f, 'fk').mean())
         res['factors'][f]['decay'] = decay
         print(f, {k: round(v['mean_ic'], 4) for k, v in res['factors'][f].items() if k != 'decay'}, 'decay', {k: round(v, 4) for k, v in decay.items()})
+    # fundamentals (SEC XBRL frames, 2009 onward)
+    cik = fundamentals.ticker_cik()
+    res['fundamentals'] = {'available': cik is not None}
+    if cik is not None:
+        fr = fundamentals.frames()
+        fr = fr[fr.cik.isin(set(cik.values()))]
+        fp = fundamentals.add_fundamental_scores(panel[panel.date >= '2009-12-31'], mpx, fr, cik)
+        cov_f = fp.groupby(fp.date.dt.year)['VALUE'].apply(lambda s: float(s.notna().mean()))
+        res['fundamentals'].update({'mapped_tickers': int(sum(t in cik for t in px.columns)), 'value_coverage_by_year': {str(k): v for k, v in cov_f.items()}})
+        fper = {'2010-2026': ('2010-01-01', None), '2010-2017': ('2010-01-01', '2017-12-31'), '2018-2026': ('2018-01-01', None)}
+        for f in fundamentals.FUND_FACTORS + ['SIZE']:
+            ic = evaluate.rank_ic(fp, f)
+            qr = evaluate.quintiles(fp, f)
+            ic_series[f] = ic
+            res['factors'][f] = {name: evaluate.summary(ic.loc[lo:hi], qr.loc[lo:hi]) for name, (lo, hi) in fper.items()}
+            print(f, {k: round(v['mean_ic'], 4) for k, v in res['factors'][f].items()})
+        fp[['date', 'ticker'] + fundamentals.FUND_FACTORS + ['SIZE', 'mcap']].to_parquet(data.CACHE / 'fund_scores.parquet')
     corr = pd.DataFrame(ic_series).corr()
     res['ic_correlation'] = {a: {b: float(corr.loc[a, b]) for b in corr} for a in corr}
     score_corr = panel.groupby('date')[factors.FACTORS].corr().groupby(level=1).mean()
     res['score_correlation'] = {a: {b: float(score_corr.loc[a, b]) for b in factors.FACTORS} for a in factors.FACTORS}
+    panel.to_parquet(data.CACHE / 'panel.parquet')
     res['ic_series'] = {'date': [str(d.date()) for d in pd.DataFrame(ic_series).index],
                         **{f: [None if not np.isfinite(v) else round(float(v), 5) for v in s] for f, s in pd.DataFrame(ic_series).items()}}
     (OUT / 'factors.json').write_text(json.dumps(res, indent=1))

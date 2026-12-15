@@ -28,9 +28,11 @@ jobs:
       - run: python scripts/v3_factors.py
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: V2 primary protocol on the official Ken French files (was pending since November)
+        run: python -m alphalab.research_cli --download size_value --output results/market.json || echo 'V2 run failed'
       - name: Commit results
         run: |
-          git add results/v3
+          git add results/v3 results/market.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
