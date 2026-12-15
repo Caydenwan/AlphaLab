@@ -22,7 +22,7 @@ FALLBACK = ['MOM', 'VALUE', 'PROFIT', 'INVEST']
 STYLES = CANDIDATES + ['SIZE']
 DESIGN = ('2010-01-01', '2017-12-31')
 HOLDOUT = '2018-01-01'
-SELECTED = None     # reset 2026-12-15: share-count bug fixed, design stage rerun under the same rule (see the protocol)
+SELECTED = ['MOM', 'VALUE', 'PROFIT', 'INVEST']    # frozen 2026-12-15 after Correction 1: no candidate passed, so the protocol's fallback
 
 
 def load() -> pd.DataFrame:
