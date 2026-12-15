@@ -1,0 +1,63 @@
+"""V3 step 1: price-based factors on the point-in-time S&P 500 -> results/v3/factors.json.
+
+    python scripts/v3_factors.py          # needs internet (GitHub Actions)
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from alphalab.v3 import data, evaluate, factors  # noqa: E402
+
+OUT = ROOT / 'results' / 'v3'
+PERIODS = {'2000-2026': ('2000-01-01', None), '2000-2009': ('2000-01-01', '2009-12-31'),
+           '2010-2019': ('2010-01-01', '2019-12-31'), '2020-2026': ('2020-01-01', None)}
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    changes = data.load_membership()
+    tickers = data.all_tickers(changes)
+    px = data.download_prices(tickers)
+    idx = data.market_index()
+    ends = factors.month_ends(px)
+    members = data.monthly_members(changes, ends)
+    cov = data.coverage(members, px)
+    panel = factors.build_panel(px, idx, members)
+    panel = panel[panel.date >= '1999-12-31']
+    mpx = px.loc[ends]
+    res = {'universe': {'tickers_ever': len(tickers), 'tickers_with_prices': int(px.shape[1]),
+                        'coverage_by_year': {str(y): float(v) for y, v in cov.groupby(cov.index.year).mean().items()},
+                        'stocks_per_month_median': float(panel.groupby('date').size().median()),
+                        'first_month': str(panel.date.min().date()), 'last_month': str(panel.date.max().date())},
+           'factors': {}}
+    ic_series = {}
+    for f in factors.FACTORS:
+        ic = evaluate.rank_ic(panel, f)
+        qr = evaluate.quintiles(panel, f)
+        ic_series[f] = ic
+        res['factors'][f] = {name: evaluate.summary(ic.loc[lo:hi], qr.loc[lo:hi]) for name, (lo, hi) in PERIODS.items()}
+        decay = {}
+        for k in (1, 3, 6, 12):
+            p2 = panel.assign(fk=evaluate.forward_k(panel, mpx, k))
+            decay[k] = float(evaluate.rank_ic(p2, f, 'fk').mean())
+        res['factors'][f]['decay'] = decay
+        print(f, {k: round(v['mean_ic'], 4) for k, v in res['factors'][f].items() if k != 'decay'}, 'decay', {k: round(v, 4) for k, v in decay.items()})
+    corr = pd.DataFrame(ic_series).corr()
+    res['ic_correlation'] = {a: {b: float(corr.loc[a, b]) for b in corr} for a in corr}
+    score_corr = panel.groupby('date')[factors.FACTORS].corr().groupby(level=1).mean()
+    res['score_correlation'] = {a: {b: float(score_corr.loc[a, b]) for b in factors.FACTORS} for a in factors.FACTORS}
+    res['ic_series'] = {'date': [str(d.date()) for d in pd.DataFrame(ic_series).index],
+                        **{f: [None if not np.isfinite(v) else round(float(v), 5) for v in s] for f, s in pd.DataFrame(ic_series).items()}}
+    (OUT / 'factors.json').write_text(json.dumps(res, indent=1))
+    print(json.dumps(res['universe'], indent=1))
+
+
+if __name__ == '__main__':
+    main()
