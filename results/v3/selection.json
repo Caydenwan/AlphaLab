@@ -1,0 +1,58 @@
+{
+ "protocol": "docs/v3_protocol.md",
+ "design": [
+  "2010-01-01",
+  "2017-12-31"
+ ],
+ "ic": {
+  "MOM": {
+   "mean_ic": 0.007223398550046475,
+   "t_nw": 0.3712953167336222
+  },
+  "STR": {
+   "mean_ic": 0.009818419288640887,
+   "t_nw": 0.8550026985716074
+  },
+  "LOWVOL": {
+   "mean_ic": -0.006772153698551857,
+   "t_nw": -0.24503367725557684
+  },
+  "LOWBETA": {
+   "mean_ic": -0.01539106207741485,
+   "t_nw": -0.4924933485686546
+  },
+  "VALUE": {
+   "mean_ic": 0.014923711550106836,
+   "t_nw": 1.489981858227484
+  },
+  "PROFIT": {
+   "mean_ic": -0.00978536345464475,
+   "t_nw": -0.9251836389024753
+  },
+  "INVEST": {
+   "mean_ic": 0.002505961898167005,
+   "t_nw": 0.2416548264313582
+  }
+ },
+ "kept": [
+  "VALUE"
+ ],
+ "selected": [
+  "VALUE"
+ ],
+ "industries": {
+  "Chemicals": 19,
+  "Durables": 11,
+  "Energy": 22,
+  "Finance": 111,
+  "Healthcare": 43,
+  "Manufacturing": 58,
+  "NonDurables": 27,
+  "Other": 74,
+  "Shops": 52,
+  "Tech": 98,
+  "Telecom": 8,
+  "Utilities": 35
+ },
+ "months": 96
+}
