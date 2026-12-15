@@ -22,7 +22,7 @@ CANDIDATES = round2.SIGNALS + P.CANDIDATES
 FALLBACK = round2.SIGNALS
 WIN_T = 2.24
 LIVE_FROM = '2026-12-31'
-SELECTED2 = None    # frozen after the design stage, before the portfolio run
+SELECTED2 = ['IND_VALUE', 'INT_VALUE', 'RESMOM', 'QUALITY', 'SUE']   # frozen 2026-12-15: no signal kept, fallback per protocol
 
 PERIODS = {'2010-2017': ('2010-01-01', '2017-12-31'), '2018-2026': ('2018-01-01', None), '2010-2026': ('2010-01-01', None)}
 
