@@ -85,3 +85,31 @@ def test_split_factor_and_market_cap_basis():
     f = D.split_factor_after(sp)['X']
     assert f.loc['2020-01-02'] == 4 and f.loc['2020-06-01'] == 4
     assert f.loc['2020-08-31'] == 1 and f.loc['2021-01-04'] == 1
+
+
+def test_round2_pieces():
+    from alphalab.v3 import round2 as R2
+    # intangible capital: R&D 100 a year, 15% depreciation; first year 100 / 0.25 = 400, then 0.85*400 + 100
+    f = pd.DataFrame({'cik': [1, 1], 'item': ['RD', 'RD'], 'end': pd.to_datetime(['2010-12-31', '2011-12-31']), 'val': [100.0, 100.0]})
+    cap = R2.intangible_capital(f).set_index('end')['val']
+    assert cap.loc['2010-12-31'] == pytest.approx(400) and cap.loc['2011-12-31'] == pytest.approx(440)
+    # SUE: a jump in EPS after steady quarterly changes gives a large positive surprise
+    ends = pd.date_range('2010-03-31', periods=16, freq='QE')
+    noise = np.random.default_rng(1).normal(0, 0.01, 16)
+    eps = [1.0 + 0.01 * i + (0.5 if i == 15 else 0) + noise[i] for i in range(16)]
+    e = pd.DataFrame({'cik': 1, 'item': 'EPS', 'end': ends, 'val': eps})
+    s = R2.sue_table(e).set_index('end')['val']
+    assert s.iloc[-1] > 5 and s.iloc[:-1].abs().max() < 5
+
+
+def test_residual_momentum_removes_factor_moves():
+    from alphalab.v3 import round2 as R2
+    rng = np.random.default_rng(0)
+    idx = pd.date_range('2000-01-31', periods=60, freq='ME')
+    fac = pd.DataFrame({'MKT': rng.normal(0.01, 0.04, 60), 'SMB': rng.normal(0, 0.02, 60), 'HML': rng.normal(0, 0.02, 60), 'RF': 0.001}, index=idx)
+    pure_beta = 1.5 * fac['MKT'] + fac['RF']                       # only market exposure, no residual drift
+    drift = fac['MKT'] + fac['RF'] + 0.02 + rng.normal(0, 0.005, 60)  # persistent stock-specific return
+    m = pd.DataFrame({'BETA': pure_beta, 'DRIFT': drift})
+    r = R2.residual_momentum(m, fac).iloc[-1]
+    assert abs(r['BETA']) < 1e-6 or np.isnan(r['BETA'])
+    assert np.isfinite(r['DRIFT'])

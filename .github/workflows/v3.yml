@@ -2,9 +2,11 @@ name: V3 factor lab
 # Downloads public data (cached between runs, never committed), runs the studies, commits results only.
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '23 14 3 * *'      # monthly, after month-end data: updates the live paper portfolio
   push:
     branches: [v3-factor-lab]
-    paths: [alphalab/v3/**, scripts/v3_*.py, .github/workflows/v3.yml, docs/v3_protocol.md]
+    paths: [alphalab/v3/**, scripts/v3_*.py, .github/workflows/v3.yml, docs/v3_protocol*.md]
 permissions:
   contents: write
 concurrency:
@@ -32,6 +34,10 @@ jobs:
         run: |
           python scripts/v3_portfolio.py design
           if grep -q '^SELECTED = None' scripts/v3_portfolio.py; then echo 'selection not frozen yet'; else python scripts/v3_portfolio.py run; fi
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: Round 2 (docs/v3_protocol_round2.md)
+        run: python scripts/v3_round2.py
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - name: V2 primary protocol on the official Ken French files (was pending since November)

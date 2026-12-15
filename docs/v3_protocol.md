@@ -55,3 +55,9 @@ Fix: share counts are put on today's split basis using Yahoo's split history, an
 from the company's median are dropped. The design stage is rerun under the unchanged selection rule, the new
 choice is frozen before the portfolio run, and the first run's numbers are discarded. The benchmark check
 (correlation with the S&P 500) is now part of every run.
+
+## Correction 2 (2026-12-15)
+The month-end calendar treated the last available day of the current, unfinished month as a month end,
+so the final month in round 1 used a partial-month return (to Dec 15). The unfinished month is now dropped;
+the latest complete month end is kept with no forward return, for the live paper portfolio. Round 1 is
+rerun unchanged otherwise.

@@ -17,7 +17,11 @@ FACTORS = ['MOM', 'STR', 'LOWVOL', 'LOWBETA']
 
 
 def month_ends(daily: pd.DataFrame) -> pd.DatetimeIndex:
-    return daily.groupby(daily.index.to_period('M')).tail(1).index
+    """Last trading day of each month; the current, unfinished month is dropped."""
+    ends = daily.groupby(daily.index.to_period('M')).tail(1).index
+    if len(ends) and ends[-1].to_period('M') == pd.Timestamp.now().to_period('M'):
+        ends = ends[:-1]
+    return ends
 
 
 def zscore(x: pd.Series) -> pd.Series:
@@ -40,7 +44,7 @@ def build_panel(px: pd.DataFrame, index: pd.Series, members: dict) -> pd.DataFra
     idx_d = index.reindex(px.index).pct_change(fill_method=None)
     rows = []
     for i, t in enumerate(ends):
-        if i < 13 or i + 1 >= len(ends) or t not in members:
+        if i < 13 or t not in members:          # the latest month has no forward return yet (fwd = NaN)
             continue
         names = [n for n in members[t] if n in px.columns]
         if not names:
@@ -58,7 +62,7 @@ def build_panel(px: pd.DataFrame, index: pd.Series, members: dict) -> pd.DataFra
         p = mpx[names]
         mom = p.iloc[i - 1] / p.iloc[i - 12] - 1
         last = mret[names].iloc[i]
-        fwd = mret[names].iloc[i + 1]
+        fwd = mret[names].iloc[i + 1] if i + 1 < len(ends) else mret[names].iloc[i] * np.nan
         df = pd.DataFrame({'date': t, 'ticker': names, 'MOM': mom.values, 'STR': -last.values,
                            'LOWVOL': -vol.values, 'LOWBETA': -beta.values, 'fwd': fwd.values,
                            'vol': vol.values * np.sqrt(252)})

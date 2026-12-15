@@ -25,7 +25,7 @@ HOLDOUT = '2018-01-01'
 SELECTED = ['MOM', 'VALUE', 'PROFIT', 'INVEST']    # frozen 2026-12-15 after Correction 1: no candidate passed, so the protocol's fallback
 
 
-def load() -> pd.DataFrame:
+def load(fill: bool = True) -> pd.DataFrame:
     panel = pd.read_parquet(data.CACHE / 'panel.parquet')
     fund = pd.read_parquet(data.CACHE / 'fund_scores.parquet')
     p = panel.merge(fund, on=['date', 'ticker'], how='inner')
@@ -33,8 +33,9 @@ def load() -> pd.DataFrame:
     cik = fundamentals.ticker_cik()
     sic = fundamentals.sic_map([cik[t] for t in p.ticker.unique() if t in cik])
     p['industry'] = p.ticker.map(lambda t: risk.industry(sic.get(cik.get(t))))
-    for c in STYLES:
-        p[c] = p[c].fillna(0.0)
+    if fill:
+        for c in STYLES:
+            p[c] = p[c].fillna(0.0)
     return p
 
 
@@ -60,8 +61,18 @@ def composite(g: pd.DataFrame, sel: list[str]) -> pd.Series:
 
 def run() -> None:
     assert SELECTED, 'freeze SELECTED after the design stage'
-    p = load()
+    res = backtest(load(), SELECTED)
+    (OUT / 'portfolio.json').write_text(json.dumps(res, indent=1))
+    print(json.dumps({k: v for k, v in res.items() if k != 'series'}, indent=1))
+
+
+def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None) -> dict:
+    """Monthly optimised portfolio with the risk model on STYLES and a composite of `selected`."""
+    SELECTED = selected
+    for c in STYLES + list(selected):
+        p[c] = p[c].fillna(0.0)
     rm = risk.RiskModel(p, STYLES)
+    live = {}
     dates = sorted(p.date.unique())
     rows, prev = [], pd.Series(dtype=float)
     rng = np.random.default_rng(7)
@@ -75,6 +86,12 @@ def run() -> None:
         z = composite(g, SELECTED)
         prev_drift = prev.reindex(g.index).fillna(0.0)
         w = optimize.solve(z, bench, fc, prev_drift, g['industry'])
+        if live_from and t >= pd.Timestamp(live_from):
+            live[str(t.date())] = {'weights': {k: round(float(v), 6) for k, v in w[w > 1e-4].items()},
+                                   'benchmark': {k: round(float(v), 6) for k, v in bench[bench > 1e-4].items()}}
+        if g['fwd'].isna().all():                  # latest month end: weights only, return not known yet
+            prev = w
+            continue
         fwd = g['fwd'].fillna(0.0)
         turnover = float((w - prev_drift).abs().sum()) if len(prev) else float(w.sum())
         act = w - bench
@@ -126,8 +143,8 @@ def run() -> None:
            'bias_band_95': [1 - 1.96 * np.sqrt(1 / (2 * len(R))), 1 + 1.96 * np.sqrt(1 / (2 * len(R)))],
            'series': {'date': [str(d.date()) for d in R.index], 'active': R['active'].round(6).tolist(),
                       'port': R['port'].round(6).tolist(), 'bench': R['bench'].round(6).tolist(), 'te_forecast': R['te_forecast'].round(6).tolist()}}
-    (OUT / 'portfolio.json').write_text(json.dumps(res, indent=1))
-    print(json.dumps({k: v for k, v in res.items() if k != 'series'}, indent=1))
+    res['live'] = live
+    return res
 
 
 if __name__ == '__main__':
