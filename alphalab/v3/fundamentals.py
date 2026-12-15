@@ -108,3 +108,16 @@ def add_fundamental_scores(panel: pd.DataFrame, px_month: pd.DataFrame, f: pd.Da
             g[k] = zscore(g[k].replace([np.inf, -np.inf], np.nan)).reindex(g.index)
         out.append(g)
     return pd.concat(out)
+
+
+def sic_map(ciks) -> dict[int, int]:
+    """SIC industry code per CIK from SEC submissions (current classification)."""
+    out = {}
+    for c in sorted(set(int(x) for x in ciks)):
+        try:
+            d = cached_json(f'sub_{c}.json', f'https://data.sec.gov/submissions/CIK{c:010d}.json')
+            if d.get('sic'):
+                out[c] = int(d['sic'])
+        except Exception as e:
+            print('sic fail', c, e)
+    return out
