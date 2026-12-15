@@ -23,7 +23,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: cache
-          key: v3-data-${{ hashFiles('alphalab/v3/data.py') }}-2026w50
+          key: v3-data-${{ hashFiles('alphalab/v3/data.py') }}-2026w50b
       - run: python -m pytest -q tests/test_v3.py tests/test_v3_risk.py
       - run: python scripts/v3_factors.py
         env:

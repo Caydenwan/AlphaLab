@@ -76,3 +76,12 @@ def test_fundamentals_respect_the_reporting_lag():
     assert F.latest_known(f, 'BE', pd.Timestamp('2016-03-31')).empty           # Dec 2015 book not public yet
     assert F.latest_known(f, 'BE', pd.Timestamp('2016-05-31'))[1] == 100.0
     assert F.latest_known(f, 'BE', pd.Timestamp('2016-07-31'))[1] == 120.0
+
+
+def test_split_factor_and_market_cap_basis():
+    from alphalab.v3 import data as D
+    days = pd.to_datetime(['2020-01-02', '2020-06-01', '2020-08-31', '2021-01-04'])
+    sp = pd.DataFrame({'X': [0.0, 0.0, 4.0, 0.0]}, index=days)          # 4-for-1 split on 2020-08-31
+    f = D.split_factor_after(sp)['X']
+    assert f.loc['2020-01-02'] == 4 and f.loc['2020-06-01'] == 4
+    assert f.loc['2020-08-31'] == 1 and f.loc['2021-01-04'] == 1

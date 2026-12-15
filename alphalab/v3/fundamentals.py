@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .data import CACHE
+from .data import CACHE, split_factor_after
 from .factors import zscore
 
 LAG_DAYS = 120
@@ -85,9 +85,38 @@ def latest_known(f: pd.DataFrame, item: str, date: pd.Timestamp, ago_days: int =
     return g.groupby('cik')['val'].last()
 
 
+def clean_shares(f: pd.DataFrame, cik: dict, splits: pd.DataFrame) -> pd.DataFrame:
+    """Put reported share counts on today's split basis and drop gross errors.
+
+    Each share count reported for period end e is multiplied by the product of the company's stock splits
+    after e (so it matches split-adjusted prices). Observations more than 3x away from that company's
+    median count are dropped as reporting errors (units, a single share class, typos)."""
+    fac = split_factor_after(splits)
+    tick_of = {}
+    for t, c in cik.items():
+        if t in fac.columns:
+            tick_of.setdefault(c, t)
+    sh = f[f.item == 'SH'].copy()
+    sh = sh[sh.cik.isin(tick_of)]
+    vals = []
+    for c, g in sh.groupby('cik'):
+        col = fac[tick_of[c]]
+        pos = col.index.searchsorted(g['end'].to_numpy())
+        pos = np.clip(pos, 0, len(col) - 1)
+        adj = g['val'].to_numpy(float) * col.to_numpy()[pos]
+        med = np.median(adj)
+        keep = (adj > med / 3) & (adj < med * 3)
+        g = g.assign(val=adj)[keep]
+        vals.append(g)
+    clean = pd.concat(vals) if vals else sh
+    print(f'share counts: {len(sh)} observations, {len(clean)} kept after split adjustment and the 3x filter')
+    return pd.concat([f[f.item != 'SH'], clean]).sort_values('known')
+
+
 def add_fundamental_scores(panel: pd.DataFrame, px_month: pd.DataFrame, f: pd.DataFrame, cik: dict) -> pd.DataFrame:
     """VALUE = book / market, PROFIT = gross profit / assets, INVEST = minus one-year asset growth,
-    SIZE = log market cap (risk factor). Market cap = latest known shares x month-end price."""
+    SIZE = log market cap (risk factor). Market cap = latest known split-adjusted shares (see clean_shares)
+    x month-end split-adjusted price."""
     out = []
     for t, g in panel.groupby('date'):
         g = g.copy()

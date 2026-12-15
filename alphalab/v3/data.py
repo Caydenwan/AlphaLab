@@ -59,26 +59,39 @@ def all_tickers(changes: pd.DataFrame, since: str = START) -> list[str]:
 
 
 def download_prices(tickers: list[str], batch: int = 100) -> pd.DataFrame:
-    """Daily adjusted closes, one column per original ticker; cached as parquet."""
+    """Daily closes adjusted for splits and dividends, one column per original ticker; cached as parquet.
+    Stock splits are saved alongside (splits.parquet), because reported share counts are not split-adjusted."""
     import yfinance as yf
     CACHE.mkdir(exist_ok=True)
-    f = CACHE / 'prices.parquet'
-    if f.exists():
+    f, fs = CACHE / 'prices.parquet', CACHE / 'splits.parquet'
+    if f.exists() and fs.exists():
         return pd.read_parquet(f)
-    cols = {}
+    cols, spl = {}, {}
     for i in range(0, len(tickers), batch):
         chunk = tickers[i:i + batch]
-        df = yf.download([yahoo(t) for t in chunk], start=START, auto_adjust=True, progress=False, threads=True)['Close']
+        raw = yf.download([yahoo(t) for t in chunk], start=START, auto_adjust=True, actions=True, progress=False, threads=True)
+        df, sp = raw['Close'], raw['Stock Splits']
         if isinstance(df, pd.Series):
-            df = df.to_frame(yahoo(chunk[0]))
+            df, sp = df.to_frame(yahoo(chunk[0])), sp.to_frame(yahoo(chunk[0]))
         for t in chunk:
             c = yahoo(t)
             if c in df and df[c].notna().sum() > 20:
                 cols[t] = df[c]
+                spl[t] = sp[c].fillna(0.0)
         print(f'prices {i + len(chunk)}/{len(tickers)}: {len(cols)} with data')
     px = pd.DataFrame(cols).sort_index()
     px.to_parquet(f)
+    pd.DataFrame(spl).sort_index().to_parquet(fs)
     return px
+
+
+def split_factor_after(splits: pd.DataFrame) -> pd.DataFrame:
+    """F(t) = product of split ratios strictly after day t. Reported shares x F(t) = shares on today's basis,
+    which matches split-adjusted prices: market cap at t = adjusted price(t) x shares reported at e x F(e)."""
+    r = splits.where(splits > 0, 1.0)
+    # product of ratios on days > t: reverse cumulative product, shifted by one day
+    rev = r.iloc[::-1].cumprod().iloc[::-1]
+    return (rev.shift(-1).fillna(1.0))
 
 
 def market_index() -> pd.Series:

@@ -39,3 +39,19 @@ Design (2010-2017) and holdout (2018 onward), the holdout run once: annual activ
 realised tracking error, information ratio, Newey-West t of monthly active return, turnover, max relative
 drawdown, factor attribution of the active return (exposure x factor return), and the bias statistics.
 A win requires holdout information ratio > 0 with t >= 2. Anything else is reported as it is.
+
+## Correction 1 (2026-12-15, after the first portfolio run)
+
+A data check comparing the cap-weighted benchmark with the S&P 500 index (correlation 0.77, a top weight of
+99.6% in AMD in 2012) found two bugs in market capitalisation:
+
+1. Yahoo prices are split-adjusted, but SEC share counts are as reported, so every company that later split
+   (Apple, Nvidia, Tesla...) had its past market cap understated, and companies with reverse splits (GE)
+   overstated. Because later splits mostly happen to past winners, this was a look-ahead bias that also
+   leaked into VALUE (book/market) and SIZE.
+2. A few share counts are wrong by orders of magnitude (units, one share class).
+
+Fix: share counts are put on today's split basis using Yahoo's split history, and counts more than 3x away
+from the company's median are dropped. The design stage is rerun under the unchanged selection rule, the new
+choice is frozen before the portfolio run, and the first run's numbers are discarded. The benchmark check
+(correlation with the S&P 500) is now part of every run.
