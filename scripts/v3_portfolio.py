@@ -22,7 +22,7 @@ FALLBACK = ['MOM', 'VALUE', 'PROFIT', 'INVEST']
 STYLES = CANDIDATES + ['SIZE']
 DESIGN = ('2010-01-01', '2017-12-31')
 HOLDOUT = '2018-01-01'
-SELECTED = None     # frozen after the design stage, before the run stage
+SELECTED = ['VALUE']    # frozen 2026-12-15 from results/v3/selection.json, before the run stage
 
 
 def load() -> pd.DataFrame:
