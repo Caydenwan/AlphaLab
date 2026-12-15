@@ -50,3 +50,12 @@ last trading day and the French factors on the calendar month end, so the dates 
 regression window was skipped. Fixed by aligning both on the calendar month; a test now covers it. The
 signal definition is unchanged, no holdout (2018+) number was computed or viewed, and the selection rule
 is applied to the rerun. The other four signals' design statistics did not change with this fix.
+
+## Result (2026-12-15)
+Selection frozen in commit 21668a1 before the portfolio run: no signal met the rule, so the fallback composite
+of all five was used. Design 2013-2017: active +0.50%/yr, IR 0.17, t 0.39. Holdout 2018-01 to 2026-11:
+active -0.95%/yr, TE 3.6%, IR -0.27, t -0.68, turnover 1.07/yr. Threshold t >= 2.24 not met: **no win**.
+Largest holdout drags: SIZE -0.72%/yr (smaller than the cap-weighted benchmark while mega-caps led) and
+VALUE -0.34%/yr. Active bias statistic 1.109, at the edge of the 95% band (0.893 to 1.107).
+Per the protocol there is no round 3 on this holdout. The frozen composite runs as a live paper portfolio
+from 2026-12-31 (monthly scheduled run).
