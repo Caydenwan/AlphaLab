@@ -36,6 +36,11 @@ def long_short(p: pd.DataFrame, factor: str, cut: float = 0.3) -> pd.Series:
     return pd.Series(out).sort_index()
 
 
+def window(x, a: str, b: str):
+    p = x.index if isinstance(x.index, pd.PeriodIndex) else pd.PeriodIndex(x.index, freq='M')
+    return x[(p >= pd.Period(a, 'M')) & (p <= pd.Period(b, 'M'))]
+
+
 def stats(x: pd.Series) -> dict:
     x = x.dropna()
     return {'months': int(len(x)), 'ann': float(x.mean() * 12), 't_nw': nw_t(x.to_numpy())}
@@ -52,7 +57,7 @@ def main() -> None:
         both = pd.concat({'ours': ours, 'french': theirs}, axis=1).dropna()
         row = {'corr_all': float(both.corr().iloc[0, 1]), 'months': int(len(both)), 'periods': {}}
         for k, (a, b) in PERIODS.items():
-            w = both.loc[a:b]
+            w = window(both, a, b)
             row['periods'][k] = {'corr': float(w.corr().iloc[0, 1]) if len(w) > 12 else None,
                                  'ours': stats(w['ours']), 'french_big': stats(w['french'])}
         res['factors'][f] = row
@@ -64,7 +69,7 @@ def main() -> None:
     res['french_composites'] = {}
     for name, cols in {'round1_MOM_VALUE_PROFIT_INVEST': ['MOM', 'VALUE', 'PROFIT', 'INVEST'], 'all_five': list(french.BIG)}.items():
         c = fr[cols].mean(axis=1)
-        res['french_composites'][name] = {k: stats(c.loc[a:b]) for k, (a, b) in PERIODS.items()}
+        res['french_composites'][name] = {k: stats(window(c, a, b)) for k, (a, b) in PERIODS.items()}
         print('French big composite', name, {k: f"{v['ann']:+.1%} t {v['t_nw']:+.2f}" for k, v in res['french_composites'][name].items()})
     res['last_french_month'] = str(french.table('6_Portfolios_2x3').index[-1])
     (OUT / 'validation.json').write_text(json.dumps(res, indent=1))
