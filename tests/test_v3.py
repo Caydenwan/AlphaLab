@@ -125,3 +125,14 @@ def test_residual_momentum_aligns_trading_day_month_ends():
     m = pd.DataFrame({'A': rng.normal(0.01, 0.06, 48)}, index=trade)
     r = R2.residual_momentum(m, fac)
     assert r['A'].notna().sum() == 48 - 36 + 1
+
+
+def test_french_parser_reads_first_monthly_table():
+    from alphalab.v3.french import parse_first_monthly
+    txt = ('This file was created...\n\n  Average Value Weighted Returns -- Monthly\n'
+           ',SMALL LoBM,ME1 BM2,SMALL HiBM,BIG LoBM,ME2 BM2,BIG HiBM\n'
+           '192607,1.0,2.0,3.0,4.0,5.0,-99.99\n192608,1.5,2.5,3.5,4.5,5.5,6.5\n\n'
+           '  Average Equal Weighted Returns -- Monthly\n,a,b\n192607,9,9\n')
+    t = parse_first_monthly(txt)
+    assert list(t.columns)[3] == 'BIG LoBM' and len(t) == 2
+    assert np.isnan(t.iloc[0, 5]) and abs(t.iloc[1, 5] - 0.065) < 1e-12
