@@ -61,9 +61,18 @@ def composite(g: pd.DataFrame, sel: list[str]) -> pd.Series:
 
 def run() -> None:
     assert SELECTED, 'freeze SELECTED after the design stage'
-    res = backtest(load(), SELECTED)
+    p = load()
+    res = backtest(p.copy(), SELECTED)
     (OUT / 'portfolio.json').write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != 'series'}, indent=1))
+    # Sensitivity, not a test: the frozen choice came from the selection rule on the data as it was then. After the
+    # data corrections the same rule can pick differently; run that pick too and label it (seen after the holdout).
+    rule = json.loads((OUT / 'selection.json').read_text())['selected']
+    if sorted(rule) != sorted(SELECTED):
+        alt = backtest(p.copy(), rule)
+        alt['note'] = 'selection rule re-applied to corrected data after the holdout had been seen; sensitivity only'
+        (OUT / 'portfolio_rule_rerun.json').write_text(json.dumps({k: v for k, v in alt.items() if k != 'series'}, indent=1))
+        print('rule rerun', rule, json.dumps(alt['holdout']))
 
 
 def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None) -> dict:
