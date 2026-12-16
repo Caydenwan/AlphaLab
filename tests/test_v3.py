@@ -136,3 +136,13 @@ def test_french_parser_reads_first_monthly_table():
     t = parse_first_monthly(txt)
     assert list(t.columns)[3] == 'BIG LoBM' and len(t) == 2
     assert np.isnan(t.iloc[0, 5]) and abs(t.iloc[1, 5] - 0.065) < 1e-12
+
+
+def test_gross_profit_fill_only_where_untagged():
+    from alphalab.v3.fundamentals import gross_profit_fill
+    rows = [(1, 'GP', '2019-12-31', 50.0)]
+    alt = [(1, 'REV', '2019-12-31', 100.0, 0), (1, 'COGS', '2019-12-31', 70.0, 0),      # tagged GP wins
+           (2, 'REV', '2019-12-31', 200.0, 1), (2, 'REV', '2019-12-31', 210.0, 0),      # priority 0 tag wins
+           (2, 'COGS', '2019-12-31', 110.0, 0), (3, 'REV', '2019-12-31', 80.0, 0)]      # no cost: no GP
+    out = gross_profit_fill(rows, alt)
+    assert out == [(2, 'GP', '2019-12-31', 100.0)]

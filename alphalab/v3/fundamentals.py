@@ -25,6 +25,10 @@ YEARS = range(2008, 2027)
 INSTANT = {'BE': ('us-gaap', 'StockholdersEquity', 'USD'), 'AT': ('us-gaap', 'Assets', 'USD'),
            'SH': ('dei', 'EntityCommonStockSharesOutstanding', 'shares')}
 ANNUAL = {'GP': ('us-gaap', 'GrossProfit', 'USD'), 'NI': ('us-gaap', 'NetIncomeLoss', 'USD')}
+# Many filers never tag GrossProfit. For them, gross profit = revenue - cost of revenue, using the first tag
+# present in each list (Correction 3, found by the Ken French validation: PROFIT coverage was 42%).
+REV_TAGS = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet']
+COGS_TAGS = ['CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold']
 FUND_FACTORS = ['VALUE', 'PROFIT', 'INVEST']
 
 
@@ -73,10 +77,31 @@ def frames() -> pd.DataFrame:
         for y in YEARS:
             d = cached_json(f'{tag}_{y}.json', f'https://data.sec.gov/api/xbrl/frames/{tax}/{tag}/{unit}/CY{y}.json')
             rows += [(r['cik'], item, r['end'], r['val']) for r in d.get('data', [])]
+    alt = []
+    for item, tags in (('REV', REV_TAGS), ('COGS', COGS_TAGS)):
+        for prio, tag in enumerate(tags):
+            for y in YEARS:
+                d = cached_json(f'{tag}_{y}.json', f'https://data.sec.gov/api/xbrl/frames/us-gaap/{tag}/USD/CY{y}.json')
+                alt += [(r['cik'], item, r['end'], r['val'], prio) for r in d.get('data', [])]
+    rows += gross_profit_fill(rows, alt)
     f = pd.DataFrame(rows, columns=['cik', 'item', 'end', 'val'])
     f['end'] = pd.to_datetime(f['end'])
     f['known'] = f['end'] + pd.Timedelta(days=LAG_DAYS)
     return f.drop_duplicates(['cik', 'item', 'end']).sort_values('known')
+
+
+def gross_profit_fill(rows: list, alt: list) -> list:
+    """GP rows for (cik, end) pairs with no GrossProfit tag: best-priority revenue minus best-priority cost."""
+    if not alt:
+        return []
+    a = pd.DataFrame(alt, columns=['cik', 'item', 'end', 'val', 'prio']).sort_values('prio')
+    a = a.drop_duplicates(['cik', 'item', 'end']).pivot_table(index=['cik', 'end'], columns='item', values='val', aggfunc='first')
+    if not {'REV', 'COGS'} <= set(a.columns):
+        return []
+    gp = (a['REV'] - a['COGS']).dropna()
+    gp = gp[a.loc[gp.index, 'REV'] > 0]
+    have = {(c, e) for c, i, e, _ in rows if i == 'GP'}
+    return [(c, 'GP', e, float(v)) for (c, e), v in gp.items() if (c, e) not in have]
 
 
 def latest_known(f: pd.DataFrame, item: str, date: pd.Timestamp, ago_days: int = 0) -> pd.Series:

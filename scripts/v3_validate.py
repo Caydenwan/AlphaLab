@@ -59,6 +59,13 @@ def main() -> None:
         print(f'{f:7s} corr {row["corr_all"]:+.2f} | ' + ' | '.join(
             f'{k}: ours {v["ours"]["ann"]:+.1%} (t {v["ours"]["t_nw"]:+.1f}) French {v["french_big"]["ann"]:+.1%} (t {v["french_big"]["t_nw"]:+.1f})'
             for k, v in row['periods'].items()))
+    # upper bound: the same composites built from French's CRSP big-cap spreads (no survivorship gap, full data)
+    fr = pd.concat({f: french.big_spread(n, h) for f, (n, h) in french.BIG.items()}, axis=1)
+    res['french_composites'] = {}
+    for name, cols in {'round1_MOM_VALUE_PROFIT_INVEST': ['MOM', 'VALUE', 'PROFIT', 'INVEST'], 'all_five': list(french.BIG)}.items():
+        c = fr[cols].mean(axis=1)
+        res['french_composites'][name] = {k: stats(c.loc[a:b]) for k, (a, b) in PERIODS.items()}
+        print('French big composite', name, {k: f"{v['ann']:+.1%} t {v['t_nw']:+.2f}" for k, v in res['french_composites'][name].items()})
     res['last_french_month'] = str(french.table('6_Portfolios_2x3').index[-1])
     (OUT / 'validation.json').write_text(json.dumps(res, indent=1))
 
