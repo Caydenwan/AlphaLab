@@ -40,6 +40,22 @@ def main() -> None:
         print(d, f'members {len(m)}, no prices {len(miss)}, priced but no mcap {len(nomc)}')
         print('  no prices:', ' '.join(miss))
         print('  no mcap  :', ' '.join(nomc))
+    # why do some large names still lack a market cap?
+    from alphalab.v3 import fundamentals as F
+    cik = F.ticker_cik() or {}
+    panel = pd.read_parquet(data.CACHE / 'panel.parquet')
+    shares = pd.read_parquet(data.CACHE / 'sec' / 'shares.parquet') if (data.CACHE / 'sec' / 'shares.parquet').exists() else None
+    dbg = {}
+    for tk in ['XOM', 'BLK', 'DIS', 'GOOGL', 'GOOG', 'STZ', 'AAPL']:
+        c = cik.get(tk)
+        row = {'cik': c, 'panel_rows_2012_2021': int(((panel.ticker == tk) & (panel.date >= '2012-01-01') & (panel.date <= '2021-12-31')).sum()),
+               'fund_rows': int((fund.ticker == tk).sum()), 'fund_mcap_rows': int(fund.loc[fund.ticker == tk, 'mcap'].notna().sum())}
+        if shares is not None and c is not None:
+            g = shares[shares.cik == c]
+            row['companyfacts'] = {k: [int(len(v)), str(v.end.min().date()), str(v.end.max().date()), float(v.val.median())] for k, v in g.groupby('item')}
+        dbg[tk] = row
+        print('debug', tk, row)
+    res['mcap_debug'] = dbg
     # renamed tickers: share of each old ticker's member months that now have a price
     ren = {}
     for old, new in data.RENAMES.items():
