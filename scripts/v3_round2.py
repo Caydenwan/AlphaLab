@@ -33,10 +33,10 @@ def build() -> pd.DataFrame:
     ends = factors.month_ends(px)
     mret = px.loc[ends].pct_change(fill_method=None)
     cik = fundamentals.ticker_cik()
-    fr = fundamentals.frames()
-    fr = fr[fr.cik.isin(set(cik.values()))]
-    ex = round2.extra_frames()
-    ex = ex[ex.cik.isin(set(cik.values()))]
+    pred = {int(k): v for k, v in json.loads((data.CACHE / 'sec' / 'predecessors.json').read_text()).items()}
+    keep = set(cik.values()) | set(pred)
+    fr = fundamentals.merge_predecessors(fundamentals.frames().pipe(lambda f: f[f.cik.isin(keep)]), pred)
+    ex = fundamentals.merge_predecessors(round2.extra_frames().pipe(lambda f: f[f.cik.isin(keep)]), pred)
     p2 = round2.add_signals(p, mret, fr, ex, cik)
     p2.to_parquet(data.CACHE / 'round2.parquet')
     return p2, mret

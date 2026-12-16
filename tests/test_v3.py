@@ -170,3 +170,19 @@ def test_share_count_takes_total_but_drops_outliers():
                         'SHB': [690.0, 99.0, np.nan], 'SHC': [np.nan, 400.0, np.nan]}, index=['multi', 'typo', 'one'])
     out = share_count(src)
     assert out['multi'] == 700.0 and out['typo'] == 101.0 and out['one'] == 50.0
+
+
+def test_predecessor_ciks_are_found_and_merged():
+    from alphalab.v3 import fundamentals as F
+    d = pd.to_datetime
+    f = pd.DataFrame([(10, 'BE', d('2015-12-31'), 1.0), (10, 'BE', d('2018-12-31'), 2.0),   # old Disney CIK
+                      (20, 'BE', d('2018-12-31'), 9.0), (20, 'BE', d('2020-12-31'), 3.0),   # new holdco CIK
+                      (30, 'BE', d('2012-12-31'), 5.0)],                                    # same name, long gone
+                     columns=['cik', 'item', 'end', 'val'])
+    f['known'] = f['end'] + pd.Timedelta(days=120)
+    names = {10: 'Walt Disney Co', 20: 'The Walt Disney Company', 30: 'WALT DISNEY CO.'}
+    pred = F.predecessors(f, {'TEST': 20}, names)
+    assert pred == {10: 20}                              # 30 ended more than 3 years before CIK 20 began
+    m = F.merge_predecessors(f, pred)
+    assert sorted(m[m.cik == 20]['val']) == [1.0, 3.0, 9.0]   # overlapping period keeps the new CIK's value
+    assert F.norm_name('The Walt Disney Company') == F.norm_name('WALT DISNEY CO')

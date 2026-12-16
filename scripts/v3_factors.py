@@ -54,12 +54,17 @@ def main() -> None:
     res['fundamentals'] = {'available': cik is not None}
     if cik is not None:
         fr = fundamentals.frames()
-        fr = fr[fr.cik.isin(set(cik.values()))]
-        fr = fundamentals.add_company_shares(fr, [cik[t] for t in px.columns if t in cik])
+        tc = {t: cik[t] for t in px.columns if t in cik}
+        pred = fundamentals.predecessors(fr, tc, fundamentals.entity_names())
+        print(f'{len(pred)} predecessor CIKs merged:', {old: new for old, new in list(pred.items())[:60]})
+        (data.CACHE / 'sec' / 'predecessors.json').write_text(json.dumps({str(k): v for k, v in pred.items()}))
+        fr = fr[fr.cik.isin(set(cik.values()) | set(pred))]
+        fr = fundamentals.add_company_shares(fr, sorted(set(tc.values()) | set(pred)))
+        fr = fundamentals.merge_predecessors(fr, pred)
         fr = fundamentals.clean_shares(fr, cik, pd.read_parquet(data.CACHE / 'splits.parquet'))
         fp = fundamentals.add_fundamental_scores(panel[panel.date >= '2009-12-31'], mpx, fr, cik)
         cov_f = fp.groupby(fp.date.dt.year)['VALUE'].apply(lambda s: float(s.notna().mean()))
-        res['fundamentals'].update({'mapped_tickers': int(sum(t in cik for t in px.columns)), 'value_coverage_by_year': {str(k): v for k, v in cov_f.items()}})
+        res['fundamentals'].update({'predecessor_ciks': len(pred), 'mapped_tickers': int(sum(t in cik for t in px.columns)), 'value_coverage_by_year': {str(k): v for k, v in cov_f.items()}})
         fper = {'2010-2026': ('2010-01-01', None), '2010-2017': ('2010-01-01', '2017-12-31'), '2018-2026': ('2018-01-01', None)}
         for f in fundamentals.FUND_FACTORS + ['SIZE']:
             ic = evaluate.rank_ic(fp, f)

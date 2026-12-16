@@ -155,6 +155,62 @@ def add_company_shares(f: pd.DataFrame, ciks: list[int]) -> pd.DataFrame:
     return allf.drop_duplicates(['cik', 'item', 'end'], keep='last').sort_values('known')
 
 
+# Holding-company reorganizations give a company a new CIK; its earlier filings stay under the old one, and
+# SEC's ticker file only knows the new one (Correction 4c: XOM, DIS, BLK, GOOGL had no history before the
+# change). Known cases are listed; others are found by identical entity names in adjacent periods.
+PREDECESSORS = {'GOOGL': [1288776], 'GOOG': [1288776], 'BLK': [1364742], 'XOM': [34088], 'DIS': [1001039]}
+_DROP = {'inc', 'corp', 'corporation', 'co', 'company', 'plc', 'the', 'ltd', 'limited', 'holdings', 'holding',
+         'holdco', 'group', 'new', 'nv', 'sa', 'llc', 'lp', 'de'}
+
+
+def norm_name(n: str) -> str:
+    t = ''.join(ch if ch.isalnum() else ' ' for ch in str(n).lower()).split()
+    return ' '.join(w for w in t if w not in _DROP)
+
+
+def entity_names() -> dict[int, str]:
+    """CIK -> entity name, from the cached Assets frames (nearly every filer reports total assets)."""
+    out = {}
+    for y in YEARS:
+        for q in range(1, 5):
+            d = cached_json(f'Assets_{y}Q{q}I.json', f'https://data.sec.gov/api/xbrl/frames/us-gaap/Assets/USD/CY{y}Q{q}I.json')
+            out.update({r['cik']: r.get('entityName', '') for r in d.get('data', [])})
+    return out
+
+
+def predecessors(f: pd.DataFrame, ticker_ciks: dict[str, int], names: dict[int, str]) -> dict[int, int]:
+    """old CIK -> current CIK. Name rule: same normalized name, the old CIK is not any current ticker's CIK,
+    and its filings stop within 400 days after (and at most 3 years before) the new CIK's first filing."""
+    out = {old: ticker_ciks[t] for t, olds in PREDECESSORS.items() if t in ticker_ciks for old in olds}
+    span = f.groupby('cik')['end'].agg(['min', 'max'])
+    current = set(ticker_ciks.values())
+    by = {}
+    for c, n in names.items():
+        if n:
+            by.setdefault(norm_name(n), []).append(c)
+    for new in current:
+        if new not in names or new not in span.index or not norm_name(names[new]):
+            continue
+        for old in by.get(norm_name(names[new]), []):
+            if old == new or old in current or old not in span.index or old in out:
+                continue
+            gap = span.loc[old, 'max'] - span.loc[new, 'min']
+            if pd.Timedelta(days=-3 * 365) <= gap <= pd.Timedelta(days=400):
+                out[old] = new
+    return out
+
+
+def merge_predecessors(f: pd.DataFrame, pred: dict[int, int]) -> pd.DataFrame:
+    """Relabel old-CIK facts with the current CIK; where both report the same item and period, keep the new."""
+    if not pred:
+        return f
+    g = f.copy()
+    g['_old'] = g['cik'].isin(pred)
+    g['cik'] = g['cik'].map(lambda c: pred.get(c, c))
+    g = g.sort_values('_old', ascending=False).drop_duplicates(['cik', 'item', 'end'], keep='last')
+    return g.drop(columns='_old').sort_values('known')
+
+
 def gross_profit_fill(rows: list, alt: list) -> list:
     """GP rows for (cik, end) pairs with no GrossProfit tag: best-priority revenue minus best-priority cost."""
     if not alt:
