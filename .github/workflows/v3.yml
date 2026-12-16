@@ -40,6 +40,8 @@ jobs:
         run: python scripts/v3_round2.py
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: Data audit
+        run: python scripts/v3_audit.py || echo 'audit failed'
       - name: Pipeline check against Ken French big-cap factors
         run: python scripts/v3_validate.py
       - name: V2 primary protocol on the official Ken French files (was pending since November)
