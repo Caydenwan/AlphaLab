@@ -24,6 +24,10 @@ LAG_DAYS = 120
 YEARS = range(2008, 2027)
 INSTANT = {'BE': ('us-gaap', 'StockholdersEquity', 'USD'), 'AT': ('us-gaap', 'Assets', 'USD'),
            'SH': ('dei', 'EntityCommonStockSharesOutstanding', 'shares')}
+# Diluted weighted-average shares: one total across share classes, quarter-end aligned. Used when larger than
+# the cover-page count, which multi-class firms report per class (left out of the frames API) and some firms
+# date too far from the quarter end (Correction 4: GOOGL, META, XOM, DIS, BLK and others had no market cap).
+QUARTERLY = {'SHW': ('us-gaap', 'WeightedAverageNumberOfDilutedSharesOutstanding', 'shares')}
 ANNUAL = {'GP': ('us-gaap', 'GrossProfit', 'USD'), 'NI': ('us-gaap', 'NetIncomeLoss', 'USD')}
 # Many filers never tag GrossProfit. For them, gross profit = revenue - cost of revenue, using the first tag
 # present in each list (Correction 3, found by the Ken French validation: PROFIT coverage was 42%).
@@ -62,7 +66,12 @@ def ticker_cik() -> dict[str, int] | None:
     except Exception as e:  # 403 without a proper User-Agent
         print('ticker file unavailable:', e)
         return None
-    return {v['ticker'].upper().replace('-', '.'): int(v['cik_str']) for v in d.values()}
+    out = {v['ticker'].upper().replace('-', '.'): int(v['cik_str']) for v in d.values()}
+    from .data import RENAMES
+    for old, new in RENAMES.items():
+        if old not in out and new in out:
+            out[old] = out[new]
+    return out
 
 
 def frames() -> pd.DataFrame:
@@ -72,6 +81,11 @@ def frames() -> pd.DataFrame:
         for y in YEARS:
             for q in range(1, 5):
                 d = cached_json(f'{tag}_{y}Q{q}I.json', f'https://data.sec.gov/api/xbrl/frames/{tax}/{tag}/{unit}/CY{y}Q{q}I.json')
+                rows += [(r['cik'], item, r['end'], r['val']) for r in d.get('data', [])]
+    for item, (tax, tag, unit) in QUARTERLY.items():
+        for y in YEARS:
+            for q in range(1, 5):
+                d = cached_json(f'{tag}_{y}Q{q}.json', f'https://data.sec.gov/api/xbrl/frames/{tax}/{tag}/{unit}/CY{y}Q{q}.json')
                 rows += [(r['cik'], item, r['end'], r['val']) for r in d.get('data', [])]
     for item, (tax, tag, unit) in ANNUAL.items():
         for y in YEARS:
@@ -121,10 +135,10 @@ def clean_shares(f: pd.DataFrame, cik: dict, splits: pd.DataFrame) -> pd.DataFra
     for t, c in cik.items():
         if t in fac.columns:
             tick_of.setdefault(c, t)
-    sh = f[f.item == 'SH'].copy()
+    sh = f[f.item.isin(['SH', 'SHW'])].copy()
     sh = sh[sh.cik.isin(tick_of)]
     vals = []
-    for c, g in sh.groupby('cik'):
+    for (c, _), g in sh.groupby(['cik', 'item']):
         col = fac[tick_of[c]]
         pos = col.index.searchsorted(g['end'].to_numpy())
         pos = np.clip(pos, 0, len(col) - 1)
@@ -135,7 +149,7 @@ def clean_shares(f: pd.DataFrame, cik: dict, splits: pd.DataFrame) -> pd.DataFra
         vals.append(g)
     clean = pd.concat(vals) if vals else sh
     print(f'share counts: {len(sh)} observations, {len(clean)} kept after split adjustment and the 3x filter')
-    return pd.concat([f[f.item != 'SH'], clean]).sort_values('known')
+    return pd.concat([f[~f.item.isin(['SH', 'SHW'])], clean]).sort_values('known')
 
 
 def add_fundamental_scores(panel: pd.DataFrame, px_month: pd.DataFrame, f: pd.DataFrame, cik: dict) -> pd.DataFrame:
@@ -144,13 +158,17 @@ def add_fundamental_scores(panel: pd.DataFrame, px_month: pd.DataFrame, f: pd.Da
     x month-end split-adjusted price."""
     out = []
     for t, g in panel.groupby('date'):
-        g = g.copy()
+        g = g.sort_values('ticker').copy()
         c = g['ticker'].map(cik)
-        be, at, sh = (latest_known(f, k, t) for k in ('BE', 'AT', 'SH'))
+        be, at = (latest_known(f, k, t) for k in ('BE', 'AT'))
+        sh = pd.concat([latest_known(f, 'SH', t), latest_known(f, 'SHW', t)], axis=1).max(axis=1)
         at_lag = latest_known(f, 'AT', t, 365)
         gp = latest_known(f, 'GP', t)
         price = px_month.loc[t, g['ticker']].to_numpy() if t in px_month.index else np.nan
         mcap = c.map(sh).to_numpy(float) * price
+        # share classes of one company (GOOG and GOOGL, NWS and NWSA): total shares belong to the company once.
+        # Keep the first ticker alphabetically, drop the others from the cap-weighted universe.
+        mcap[c.duplicated(keep='first').to_numpy() & c.notna().to_numpy()] = np.nan
         g['mcap'] = mcap
         g['VALUE'] = c.map(be).to_numpy(float) / mcap
         g['PROFIT'] = c.map(gp).to_numpy(float) / c.map(at).to_numpy(float)

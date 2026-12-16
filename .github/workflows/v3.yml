@@ -21,11 +21,13 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: pip install -r requirements.txt yfinance pyarrow cvxpy
+      - name: Month stamp (prices refresh every month, so the live portfolio sees new data)
+        run: echo "MONTH=$(date -u +%Y-%m)" >> "$GITHUB_ENV"
       - name: Data cache (raw prices are not committed)
         uses: actions/cache@v4
         with:
           path: cache
-          key: v3-data-${{ hashFiles('alphalab/v3/data.py') }}-2026w50b
+          key: v3-data-${{ hashFiles('alphalab/v3/data.py', 'alphalab/v3/fundamentals.py') }}-${{ env.MONTH }}
       - run: python -m pytest -q tests/test_v3.py tests/test_v3_risk.py
       - run: python scripts/v3_factors.py
         env:

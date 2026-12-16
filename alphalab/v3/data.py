@@ -19,8 +19,17 @@ MEMBERS_FILE = 'S&P 500 Historical Components & Changes (Updated).csv'
 START = '1999-01-01'
 
 
+# Membership lists the ticker in use at the time. When the same company later changed ticker, Yahoo keeps the
+# whole history under the new one, so the old name is downloaded under its current ticker (Correction 4).
+# Only same-company renames are listed; mergers that created a new security are not.
+RENAMES = {'ANTM': 'ELV', 'UTX': 'RTX', 'ABC': 'COR', 'PKI': 'RVTY', 'FLT': 'CPAY', 'WLTW': 'WTW',
+           'CDAY': 'DAY', 'FBHS': 'FBIN', 'CTL': 'LUMN', 'BLL': 'BALL', 'SYMC': 'GEN', 'NLOK': 'GEN',
+           'COG': 'CTRA', 'RE': 'EG', 'ADS': 'BFH', 'DWDP': 'DD', 'BHGE': 'BKR', 'ARNC': 'HWM', 'GPS': 'GAP',
+           'HRS': 'LHX', 'JEC': 'J', 'KORS': 'CPRI', 'TMK': 'GL', 'WYND': 'TNL', 'DISCA': 'WBD', 'FB': 'META'}
+
+
 def yahoo(t: str) -> str:
-    return t.replace('.', '-')
+    return RENAMES.get(t, t).replace('.', '-')
 
 
 def load_membership(path: Path | None = None) -> pd.DataFrame:
@@ -58,27 +67,43 @@ def all_tickers(changes: pd.DataFrame, since: str = START) -> list[str]:
     return sorted(s)
 
 
+def _fetch(tickers: list[str], cols: dict, spl: dict) -> None:
+    import yfinance as yf
+    raw = yf.download([yahoo(t) for t in tickers], start=START, auto_adjust=True, actions=True, progress=False, threads=True)
+    if raw is None or len(raw) == 0:
+        return
+    df, sp = raw['Close'], raw['Stock Splits']
+    if isinstance(df, pd.Series):
+        df, sp = df.to_frame(yahoo(tickers[0])), sp.to_frame(yahoo(tickers[0]))
+    for t in tickers:
+        c = yahoo(t)
+        if c in df and df[c].notna().sum() > 20:
+            cols[t] = df[c]
+            spl[t] = sp[c].fillna(0.0)
+
+
 def download_prices(tickers: list[str], batch: int = 100) -> pd.DataFrame:
     """Daily closes adjusted for splits and dividends, one column per original ticker; cached as parquet.
-    Stock splits are saved alongside (splits.parquet), because reported share counts are not split-adjusted."""
-    import yfinance as yf
+    Stock splits are saved alongside (splits.parquet), because reported share counts are not split-adjusted.
+    Batch downloads drop some live tickers at random, so missing ones are retried in small batches and then
+    one by one (Correction 4: BK, AVB, EQR, TECH and others had been lost this way)."""
     CACHE.mkdir(exist_ok=True)
     f, fs = CACHE / 'prices.parquet', CACHE / 'splits.parquet'
     if f.exists() and fs.exists():
         return pd.read_parquet(f)
     cols, spl = {}, {}
     for i in range(0, len(tickers), batch):
-        chunk = tickers[i:i + batch]
-        raw = yf.download([yahoo(t) for t in chunk], start=START, auto_adjust=True, actions=True, progress=False, threads=True)
-        df, sp = raw['Close'], raw['Stock Splits']
-        if isinstance(df, pd.Series):
-            df, sp = df.to_frame(yahoo(chunk[0])), sp.to_frame(yahoo(chunk[0]))
-        for t in chunk:
-            c = yahoo(t)
-            if c in df and df[c].notna().sum() > 20:
-                cols[t] = df[c]
-                spl[t] = sp[c].fillna(0.0)
-        print(f'prices {i + len(chunk)}/{len(tickers)}: {len(cols)} with data')
+        _fetch(tickers[i:i + batch], cols, spl)
+        print(f'prices {i + batch}/{len(tickers)}: {len(cols)} with data')
+    for size in (20, 1, 1):
+        missing = [t for t in tickers if t not in cols]
+        for i in range(0, len(missing), size):
+            try:
+                _fetch(missing[i:i + size], cols, spl)
+            except Exception as e:  # one bad symbol must not stop the retry pass
+                print('retry failed', missing[i:i + size], e)
+        print(f'retry pass (batch {size}): {len(cols)} with data')
+    print('no Yahoo data:', ' '.join(t for t in tickers if t not in cols))
     px = pd.DataFrame(cols).sort_index()
     px.to_parquet(f)
     pd.DataFrame(spl).sort_index().to_parquet(fs)

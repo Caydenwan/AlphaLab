@@ -40,6 +40,15 @@ def main() -> None:
         print(d, f'members {len(m)}, no prices {len(miss)}, priced but no mcap {len(nomc)}')
         print('  no prices:', ' '.join(miss))
         print('  no mcap  :', ' '.join(nomc))
+    # renamed tickers: share of each old ticker's member months that now have a price
+    ren = {}
+    for old, new in data.RENAMES.items():
+        months = [t for t in ends if old in members[t]]
+        if months:
+            ok = px[old].reindex(months).notna().mean() if old in px else 0.0
+            ren[old] = {'new': new, 'member_months': len(months), 'priced_share': float(ok)}
+    res['renames'] = ren
+    print('renames', {k: f"{v['new']} {v['priced_share']:.0%}" for k, v in ren.items()})
     # survivorship: equal-weighted members we can price vs RSP
     mret = px.loc[ends].pct_change(fill_method=None)
     ew = {}

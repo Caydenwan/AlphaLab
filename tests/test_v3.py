@@ -146,3 +146,19 @@ def test_gross_profit_fill_only_where_untagged():
            (2, 'COGS', '2019-12-31', 110.0, 0), (3, 'REV', '2019-12-31', 80.0, 0)]      # no cost: no GP
     out = gross_profit_fill(rows, alt)
     assert out == [(2, 'GP', '2019-12-31', 100.0)]
+
+
+def test_market_cap_uses_larger_share_count_and_counts_a_company_once():
+    from alphalab.v3 import fundamentals as F
+    t = pd.Timestamp('2020-06-30')
+    panel = pd.DataFrame({'date': t, 'ticker': ['GOOG', 'GOOGL', 'XOM']})
+    px = pd.DataFrame({'GOOG': [100.0], 'GOOGL': [101.0], 'XOM': [50.0]}, index=[t])
+    known = t - pd.Timedelta(days=10)
+    f = pd.DataFrame([(1, 'SH', known, 300.0), (1, 'SHW', known, 700.0), (2, 'SHW', known, 40.0),
+                      (1, 'BE', known, 1.0), (2, 'BE', known, 1.0), (1, 'AT', known, 2.0), (2, 'AT', known, 2.0)],
+                     columns=['cik', 'item', 'known', 'val'])
+    f['end'] = f['known']
+    out = F.add_fundamental_scores(panel, px, f, {'GOOG': 1, 'GOOGL': 1, 'XOM': 2}).set_index('ticker')
+    assert out.loc['GOOG', 'mcap'] == 100.0 * 700          # class-level cover count (300) loses to the total (700)
+    assert np.isnan(out.loc['GOOGL', 'mcap'])              # second class of the same company
+    assert out.loc['XOM', 'mcap'] == 50.0 * 40             # no cover-page count at all: weighted average fills in
