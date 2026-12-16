@@ -104,6 +104,57 @@ def frames() -> pd.DataFrame:
     return f.drop_duplicates(['cik', 'item', 'end']).sort_values('known')
 
 
+SHARE_TAGS = {('dei', 'EntityCommonStockSharesOutstanding'): 'SH',
+              ('us-gaap', 'WeightedAverageNumberOfDilutedSharesOutstanding'): 'SHW',
+              ('us-gaap', 'WeightedAverageNumberOfSharesOutstandingBasic'): 'SHB',
+              ('us-gaap', 'CommonStockSharesOutstanding'): 'SHC'}
+SHARE_ITEMS = list(SHARE_TAGS.values())
+
+
+def company_shares(ciks: list[int]) -> pd.DataFrame:
+    """Share counts from each company's full XBRL history (companyfacts), all dates, four tags.
+
+    The frames API keeps only values dated close to a calendar quarter end, which misses cover-page counts
+    dated a month later (XOM, DIS, BLK had none). Only the compact table is cached, not the raw files."""
+    f = CACHE / 'sec' / 'shares.parquet'
+    if f.exists():
+        return pd.read_parquet(f)
+    rows = []
+    for i, c in enumerate(sorted(set(ciks))):
+        try:
+            d = json.loads(_get(f'https://data.sec.gov/api/xbrl/companyfacts/CIK{c:010d}.json'))
+        except Exception as e:
+            print('companyfacts failed', c, e)
+            continue
+        facts = d.get('facts', {})
+        for (tax, tag), item in SHARE_TAGS.items():
+            for u in facts.get(tax, {}).get(tag, {}).get('units', {}).get('shares', []):
+                rows.append((c, item, u['end'], float(u['val'])))
+        if i % 100 == 0:
+            print(f'companyfacts {i}/{len(set(ciks))}')
+    out = pd.DataFrame(rows, columns=['cik', 'item', 'end', 'val']).drop_duplicates(['cik', 'item', 'end'], keep='last')
+    out['end'] = pd.to_datetime(out['end'])
+    out['known'] = out['end'] + pd.Timedelta(days=LAG_DAYS)
+    out.to_parquet(f)
+    return out
+
+
+def share_count(src: pd.DataFrame) -> pd.Series:
+    """One count per company from up to four sources: the largest, because a cover page or balance sheet may
+    show one share class only; but with three or more sources, a value over 1.5x their median is dropped first
+    as a tagging error."""
+    med = src.median(axis=1)
+    n = src.notna().sum(axis=1)
+    bad = src.gt(1.5 * med, axis=0) & (n >= 3).to_numpy()[:, None]
+    return src.mask(bad).max(axis=1)
+
+
+def add_company_shares(f: pd.DataFrame, ciks: list[int]) -> pd.DataFrame:
+    s = company_shares(ciks)
+    allf = pd.concat([f, s], ignore_index=True)
+    return allf.drop_duplicates(['cik', 'item', 'end'], keep='last').sort_values('known')
+
+
 def gross_profit_fill(rows: list, alt: list) -> list:
     """GP rows for (cik, end) pairs with no GrossProfit tag: best-priority revenue minus best-priority cost."""
     if not alt:
@@ -135,7 +186,7 @@ def clean_shares(f: pd.DataFrame, cik: dict, splits: pd.DataFrame) -> pd.DataFra
     for t, c in cik.items():
         if t in fac.columns:
             tick_of.setdefault(c, t)
-    sh = f[f.item.isin(['SH', 'SHW'])].copy()
+    sh = f[f.item.isin(SHARE_ITEMS)].copy()
     sh = sh[sh.cik.isin(tick_of)]
     vals = []
     for (c, _), g in sh.groupby(['cik', 'item']):
@@ -149,7 +200,7 @@ def clean_shares(f: pd.DataFrame, cik: dict, splits: pd.DataFrame) -> pd.DataFra
         vals.append(g)
     clean = pd.concat(vals) if vals else sh
     print(f'share counts: {len(sh)} observations, {len(clean)} kept after split adjustment and the 3x filter')
-    return pd.concat([f[~f.item.isin(['SH', 'SHW'])], clean]).sort_values('known')
+    return pd.concat([f[~f.item.isin(SHARE_ITEMS)], clean]).sort_values('known')
 
 
 def add_fundamental_scores(panel: pd.DataFrame, px_month: pd.DataFrame, f: pd.DataFrame, cik: dict) -> pd.DataFrame:
@@ -161,7 +212,7 @@ def add_fundamental_scores(panel: pd.DataFrame, px_month: pd.DataFrame, f: pd.Da
         g = g.sort_values('ticker').copy()
         c = g['ticker'].map(cik)
         be, at = (latest_known(f, k, t) for k in ('BE', 'AT'))
-        sh = pd.concat([latest_known(f, 'SH', t), latest_known(f, 'SHW', t)], axis=1).max(axis=1)
+        sh = share_count(pd.concat([latest_known(f, k, t) for k in SHARE_ITEMS], axis=1))
         at_lag = latest_known(f, 'AT', t, 365)
         gp = latest_known(f, 'GP', t)
         price = px_month.loc[t, g['ticker']].to_numpy() if t in px_month.index else np.nan

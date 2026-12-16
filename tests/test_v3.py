@@ -162,3 +162,11 @@ def test_market_cap_uses_larger_share_count_and_counts_a_company_once():
     assert out.loc['GOOG', 'mcap'] == 100.0 * 700          # class-level cover count (300) loses to the total (700)
     assert np.isnan(out.loc['GOOGL', 'mcap'])              # second class of the same company
     assert out.loc['XOM', 'mcap'] == 50.0 * 40             # no cover-page count at all: weighted average fills in
+
+
+def test_share_count_takes_total_but_drops_outliers():
+    from alphalab.v3.fundamentals import share_count
+    src = pd.DataFrame({'SH': [300.0, 100.0, np.nan], 'SHW': [700.0, 101.0, 50.0],
+                        'SHB': [690.0, 99.0, np.nan], 'SHC': [np.nan, 400.0, np.nan]}, index=['multi', 'typo', 'one'])
+    out = share_count(src)
+    assert out['multi'] == 700.0 and out['typo'] == 101.0 and out['one'] == 50.0

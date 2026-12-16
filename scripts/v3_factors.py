@@ -55,6 +55,7 @@ def main() -> None:
     if cik is not None:
         fr = fundamentals.frames()
         fr = fr[fr.cik.isin(set(cik.values()))]
+        fr = fundamentals.add_company_shares(fr, [cik[t] for t in px.columns if t in cik])
         fr = fundamentals.clean_shares(fr, cik, pd.read_parquet(data.CACHE / 'splits.parquet'))
         fp = fundamentals.add_fundamental_scores(panel[panel.date >= '2009-12-31'], mpx, fr, cik)
         cov_f = fp.groupby(fp.date.dt.year)['VALUE'].apply(lambda s: float(s.notna().mean()))
