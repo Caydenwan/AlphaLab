@@ -78,3 +78,25 @@ profit is now revenue minus cost of revenue when the tag is missing (coverage 66
 does not change (PROFIT design t 0.71, still below 1; nothing kept, same fallback). Reruns: round 1 holdout
 +0.12%/yr, t 0.11 (was -0.68%, t -0.57); round 2 holdout -1.08%/yr, t -0.79 (was -0.95%, t -0.68). These are
 bug-fix reruns of frozen specs, not new tests; both originals stay on record above.
+
+## Correction 4 (2026-12-16, after the holdout had been seen): data audit
+`scripts/v3_audit.py` lists who is missing and why. Fixes:
+1. **CIK changes at holding-company reorganizations.** SEC's ticker file maps a ticker to its current CIK only,
+   so every filing before a reorganization was lost (XOM, DIS, BLK, GOOGL and 5 others). Old CIKs are now merged
+   (known cases listed, others matched by entity name in adjacent periods).
+2. **Share counts.** The frames API keeps only values dated near a quarter end and leaves out per-class values,
+   so multi-class firms (GOOGL, META, ...) and firms with late cover dates had no market cap. Shares now come
+   from each company's full XBRL history, four tags, the largest after an outlier guard; a company with
+   several share classes counts once.
+3. **Renamed tickers** (FB, ANTM, UTX and 23 others) are downloaded under their current ticker.
+4. **Monthly cache refresh**, so the live paper portfolio sees new prices (the cache key had been fixed).
+
+Effect: members without a market cap fell from 53/37/23/33 to 35/18/7/6 (2012/2017/2021/2026-11; most of the
+rest are second share classes, dropped on purpose). The benchmark now holds GOOG, META, XOM in their place.
+Remaining limit: Yahoo has no prices for delisted firms (115/70/41/5 members missing); members we can price
+beat RSP (S&P 500 equal weight) by 2.4%/yr in 2004-09, 1.6% in 2010-17 and 0.5% in 2018-26.
+
+Reruns of the frozen specs: round 1 holdout -0.35%/yr, t -0.28; round 2 -1.35%/yr, t -0.97.
+With the corrected data the round-1 selection rule now keeps STR (design t 1.01, just over the bar). Run as a
+labeled sensitivity (`portfolio_rule_rerun.json`), it loses 2.8%/yr in the holdout (t -2.12, turnover 4.6x),
+in line with French's big-cap reversal factor (-2.3%/yr): a borderline design pass that did not hold.
