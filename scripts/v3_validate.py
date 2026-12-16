@@ -32,7 +32,7 @@ def long_short(p: pd.DataFrame, factor: str, cut: float = 0.3) -> pd.Series:
         lo, hi = g[factor].quantile(cut), g[factor].quantile(1 - cut)
         top, bot = g[g[factor] >= hi], g[g[factor] <= lo]
         r = np.average(top.fwd, weights=top.mcap) - np.average(bot.fwd, weights=bot.mcap)
-        out[(t + pd.offsets.MonthEnd(1)).to_period('M')] = r      # fwd from t is next month's return
+        out[pd.Timestamp(t).to_period('M') + 1] = r      # fwd from t is next month's return (t may be a trading day before the calendar month end)
     return pd.Series(out).sort_index()
 
 
