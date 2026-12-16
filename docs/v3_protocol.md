@@ -61,3 +61,20 @@ The month-end calendar treated the last available day of the current, unfinished
 so the final month in round 1 used a partial-month return (to Dec 15). The unfinished month is now dropped;
 the latest complete month end is kept with no forward return, for the live paper portfolio. Round 1 is
 rerun unchanged otherwise.
+
+## Pipeline validation against Ken French (2026-12-16)
+`scripts/v3_validate.py` builds value-weighted top-30%-minus-bottom-30% spreads in our S&P 500 universe and
+compares them with French's big-cap 2x3 spreads (CRSP, no survivorship gap). Monthly correlation 2010-2026:
+VALUE 0.92, MOM 0.93, STR 0.94, INVEST 0.72, PROFIT 0.34 before and 0.44 after Correction 3 (ours is gross
+profit, French's is operating profit). Price data, timing and market caps are confirmed; PROFIT was the weak link.
+
+Upper bound: the same composites built from French's big-cap spreads, 2018-01 onward: round-1 mix +0.5%/yr
+(t 0.21), all five -0.1%/yr (t -0.03). With complete, survivorship-free data the holdout is still flat, so the
+null result is not a data artifact.
+
+## Correction 3 (2026-12-16, after the holdout had been seen)
+Found by the validation: only 42% of names had gross profit, because many filers never tag GrossProfit. Gross
+profit is now revenue minus cost of revenue when the tag is missing (coverage 66%). The design-stage selection
+does not change (PROFIT design t 0.71, still below 1; nothing kept, same fallback). Reruns: round 1 holdout
++0.12%/yr, t 0.11 (was -0.68%, t -0.57); round 2 holdout -1.08%/yr, t -0.79 (was -0.95%, t -0.68). These are
+bug-fix reruns of frozen specs, not new tests; both originals stay on record above.
