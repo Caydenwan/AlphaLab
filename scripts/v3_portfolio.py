@@ -101,7 +101,8 @@ def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None,
         prev_drift = prev.reindex(g.index).fillna(0.0)
         w = optimize.solve(z, bench, fc, prev_drift, g['industry'], neutral=neutral)
         if live_from and t >= pd.Timestamp(live_from):
-            live[str(t.date())] = {'weights': {k: round(float(v), 6) for k, v in w[w > 1e-4].items()},
+            live[str(t.date())] = {'te_forecast_ann': float(np.sqrt(fc.var(w - bench) * 12)),
+                                   'weights': {k: round(float(v), 6) for k, v in w[w > 1e-4].items()},
                                    'benchmark': {k: round(float(v), 6) for k, v in bench[bench > 1e-4].items()}}
         if g['fwd'].isna().all():                  # latest month end: weights only, return not known yet
             prev = w

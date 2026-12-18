@@ -22,7 +22,7 @@ Yunhao (Cayden) Wan · Independent research
 | Portfolio | Active/yr | t | Status |
 |---|---|---|---|
 | Round 1 (frozen fallback: MOM, VALUE, PROFIT, INVEST) | -0.35% | -0.28 | no edge |
-| Round 2 (frozen: 5 literature signals) | -1.22% | -0.94 | no edge |
+| Round 2 (frozen: 5 literature signals) | -1.35% | -0.97 | no edge |
 | Selection rule re-applied to corrected data (STR) | -2.80% | -2.12 | sensitivity only; reversal died in large caps |
 | Upper bound: same composites from French's CRSP big-cap factors | +0.5% / -0.1% | 0.21 / -0.03 | flat even with perfect data |
 
@@ -30,9 +30,10 @@ Yunhao (Cayden) Wan · Independent research
 factors agree, so this is not a data artifact. The same composite had t 1.65 to 1.80 in 2000-2009.
 
 **v3.1** (the model that goes live) fixes the two construction problems the rounds exposed: the risk model now
-covers the alpha (round 2's active risk bias fell from 1.20 to 1.01 under the v3.1 model) and the unintended
-SIZE bet is gone. Its 2013-2026 backtest (+0.22%/yr, t 0.30) is in-sample and is not evidence; the monthly
-live record is the only test. See [v3.1 protocol](docs/v3_1_protocol.md),
+covers the alpha (round 2's active risk bias fell from 1.20 to 1.04 under the v3.1 model) and the unintended
+SIZE bet is gone. Its 2013-2026 backtest (+0.23%/yr, t 0.32) is in-sample and is not evidence; the monthly
+live record is the only test. Live weights go into an append-only ledger (`results/v3/live_ledger.json`)
+the first time they are recorded and are never recomputed. See [v3.1 protocol](docs/v3_1_protocol.md),
 [V3 protocol and the four data corrections](docs/v3_protocol.md), [round 2](docs/v3_protocol_round2.md).
 
 ```bash

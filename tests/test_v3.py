@@ -186,3 +186,20 @@ def test_predecessor_ciks_are_found_and_merged():
     m = F.merge_predecessors(f, pred)
     assert sorted(m[m.cik == 20]['val']) == [1.0, 3.0, 9.0]   # overlapping period keeps the new CIK's value
     assert F.norm_name('The Walt Disney Company') == F.norm_name('WALT DISNEY CO')
+
+
+def test_live_ledger_realises_from_stored_weights_only():
+    import sys
+    sys.path.insert(0, 'scripts')
+    import v3_live as L
+    idx = pd.to_datetime(['2026-12-31', '2027-01-29', '2027-02-26'])
+    mret = pd.DataFrame({'A': [np.nan, 0.10, 0.0], 'B': [np.nan, 0.0, 0.05]}, index=idx)
+    e = {'2026-12-31': {'weights': {'A': 0.6, 'B': 0.4}, 'benchmark': {'A': 0.5, 'B': 0.5}, 'te_forecast_ann': 0.03},
+         '2027-01-29': {'weights': {'A': 0.5, 'B': 0.5}, 'benchmark': {'A': 0.5, 'B': 0.5}, 'te_forecast_ann': 0.03}}
+    out = L.realise(e, mret)
+    first = out['2026-12-31']
+    assert abs(first['port'] - (0.06 - 0.001)) < 1e-12 and abs(first['bench'] - 0.05) < 1e-12
+    drift_a = 0.66 / 1.06                       # A grew 10%, B flat
+    assert abs(out['2027-01-29']['turnover'] - 2 * abs(0.5 - drift_a)) < 1e-6
+    again = L.realise(out, mret)                # realised months are not recomputed
+    assert again['2026-12-31']['active'] == first['active']

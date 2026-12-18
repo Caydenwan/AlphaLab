@@ -46,6 +46,8 @@ jobs:
         run: python scripts/v3_1.py
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: Live ledger (append-only)
+        run: python scripts/v3_live.py
       - name: Data audit
         run: python scripts/v3_audit.py || echo 'audit failed'
       - name: Pipeline check against Ken French big-cap factors
