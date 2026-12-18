@@ -2,30 +2,30 @@
  "what": "round 2's five signals with the v3.1 risk model and constraints (round 2 itself stays frozen)",
  "holdout": {
   "months": 106,
-  "active_ann": -0.001300338320835545,
-  "te_realised": 0.0292853534961883,
-  "ir": -0.04440234334220324,
-  "t_nw": -0.12215575570193206,
-  "gross_active_ann": -0.00013823645248323488,
-  "turnover_ann": 1.16210186835231,
-  "te_forecast_avg": 0.028367760544454224,
-  "max_relative_dd": -0.11150544210860525,
-  "port_ann": 0.14102665945476778,
+  "active_ann": -0.0005076070220432325,
+  "te_realised": 0.028239089896329162,
+  "ir": -0.017975332204640808,
+  "t_nw": -0.05272557342786326,
+  "gross_active_ann": 0.0006642015999458356,
+  "turnover_ann": 1.1718086219890618,
+  "te_forecast_avg": 0.02846851755149334,
+  "max_relative_dd": -0.09045349065748154,
+  "port_ann": 0.14181939075356015,
   "bench_ann": 0.14232699777560337,
-  "holdings_avg": 64.22641509433963,
+  "holdings_avg": 65.15094339622641,
   "universe_avg": 458.2641509433962
  },
  "bias": {
   "benchmark": {
-   "stat": 0.9305674499548364,
+   "stat": 0.9305674499548365,
    "n": 167
   },
   "active": {
-   "stat": 1.0356911797731179,
+   "stat": 1.0068519648790282,
    "n": 167
   },
   "random": {
-   "stat": 0.959890580702275,
+   "stat": 0.9586662729536409,
    "n": 3340
   }
  },
