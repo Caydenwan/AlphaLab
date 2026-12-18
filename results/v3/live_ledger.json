@@ -1,0 +1,27 @@
+{
+ "note": "Append-only live ledger for the paper portfolios (docs/v3_1_protocol.md, \"Live test\").",
+ "portfolios": {
+  "v3.1": {
+   "entries": {},
+   "summary": {
+    "months_recorded": 0,
+    "months_realised": 0
+   }
+  },
+  "round1": {
+   "entries": {},
+   "summary": {
+    "months_recorded": 0,
+    "months_realised": 0
+   }
+  },
+  "round2": {
+   "entries": {},
+   "summary": {
+    "months_recorded": 0,
+    "months_realised": 0
+   }
+  }
+ },
+ "primary": "v3.1"
+}

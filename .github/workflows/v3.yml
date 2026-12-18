@@ -1,0 +1,63 @@
+name: V3 factor lab
+# Downloads public data (cached between runs, never committed), runs the studies, commits results only.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 14 3 * *'      # monthly, after month-end data: updates the live paper portfolio (schedules run only on main)
+  push:
+    branches: [main, v3-factor-lab]
+    paths: [alphalab/v3/**, scripts/v3_*.py, .github/workflows/v3.yml, docs/v3_*protocol*.md]
+permissions:
+  contents: write
+concurrency:
+  group: v3-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: pip install -r requirements.txt yfinance pyarrow cvxpy
+      - name: Month stamp (prices refresh every month, so the live portfolio sees new data)
+        run: echo "MONTH=$(date -u +%Y-%m)" >> "$GITHUB_ENV"
+      - name: Data cache (raw prices are not committed)
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: v3-data-${{ hashFiles('alphalab/v3/data.py', 'alphalab/v3/fundamentals.py') }}-${{ env.MONTH }}
+      - run: python -m pytest -q tests/test_v3.py tests/test_v3_risk.py
+      - run: python scripts/v3_factors.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: Portfolio test (design stage, or the full run once the selection is frozen)
+        run: |
+          python scripts/v3_portfolio.py design
+          if grep -q '^SELECTED = None' scripts/v3_portfolio.py; then echo 'selection not frozen yet'; else python scripts/v3_portfolio.py run; fi
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: Round 2 (docs/v3_protocol_round2.md)
+        run: python scripts/v3_round2.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: v3.1 (docs/v3_1_protocol.md)
+        run: python scripts/v3_1.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: Live ledger (append-only)
+        run: python scripts/v3_live.py
+      - name: Data audit
+        run: python scripts/v3_audit.py || echo 'audit failed'
+      - name: Pipeline check against Ken French big-cap factors
+        run: python scripts/v3_validate.py
+      - name: V2 primary protocol on the official Ken French files (was pending since November)
+        run: python -m alphalab.research_cli --download size_value --output results/market.json || echo 'V2 run failed'
+      - name: Commit results
+        run: |
+          git add results/v3 results/market.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'V3 results [skip ci]' && git pull --rebase && git push

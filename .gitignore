@@ -4,3 +4,6 @@ __pycache__/
 result.json
 *.zip
 local-data/
+cache/
+__pycache__/
+.pytest_cache/
