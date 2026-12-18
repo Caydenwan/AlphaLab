@@ -23,6 +23,8 @@ import pandas as pd
 
 HALFLIFE = 24
 MIN_MONTHS = 36
+VRA_HALFLIFE = 12          # volatility regime adjustment (v3.1)
+VRA_MIN = 12
 
 # Industry groups from SIC codes, approximately the Fama-French 12 definitions
 _IND = [
@@ -91,9 +93,12 @@ class Forecast:
 
 
 class RiskModel:
-    def __init__(self, panel: pd.DataFrame, styles: list[str]):
+    def __init__(self, panel: pd.DataFrame, styles: list[str], vra: bool = False):
         self.styles = styles
         self.panel = panel
+        self.vra = vra
+        self._raw: dict = {}
+        self.lambdas: dict = {}
         fr, res = {}, {}
         for t, g in panel.groupby('date'):
             if g['fwd'].notna().sum() < 50:
@@ -104,6 +109,59 @@ class RiskModel:
         self.residuals = pd.DataFrame(res).T.sort_index()
 
     def forecast(self, t: pd.Timestamp) -> Forecast | None:
+        fc = self.raw_forecast(t)
+        if fc is None or not self.vra:
+            return fc
+        lf, ls = self.vra_lambdas(t)
+        self.lambdas[t] = (lf, ls)
+        return Forecast(X=fc.X, F=fc.F * lf ** 2, d=fc.d * ls ** 2)
+
+    def vra_lambdas(self, t: pd.Timestamp) -> tuple[float, float]:
+        """Volatility regime adjustment: lambda^2 = EWMA of the model's own recent squared bias statistics.
+        Uses months s < t whose realised returns (factor_returns / residuals at s) were known by t."""
+        bf, bs = [], []
+        for s in self.factor_returns.index[self.factor_returns.index < t]:
+            b = self._bias(s)
+            if b is not None:
+                bf.append(b[0])
+                bs.append(b[1])
+        if len(bf) < VRA_MIN:
+            return 1.0, 1.0
+        w = ewma_weights(len(bf), VRA_HALFLIFE)
+        bs_arr = np.array(bs)
+        ws = np.where(np.isfinite(bs_arr), w, 0.0)
+        lf = float(np.sqrt(np.dot(w, bf)))
+        ls = float(np.sqrt(np.dot(ws, np.nan_to_num(bs_arr)) / ws.sum())) if ws.sum() > 0 else 1.0
+        return lf, ls
+
+    def _bias(self, s: pd.Timestamp):
+        """(factor, specific) squared bias statistics of the raw forecast made at s, cached."""
+        if not hasattr(self, '_bias_cache'):
+            self._bias_cache = {}
+            self._mcap = self.panel.pivot_table(index='date', columns='ticker', values='mcap', aggfunc='first')
+        if s in self._bias_cache:
+            return self._bias_cache[s]
+        out = None
+        fc = self.raw_forecast(s)
+        if fc is not None:
+            f = self.factor_returns.loc[s].reindex(fc.F.index)
+            v = pd.Series(np.diag(fc.F.to_numpy()), index=fc.F.index)
+            ok = (v > 1e-12) & f.notna()
+            if ok.sum():
+                u = self.residuals.loc[s].reindex(fc.X.index)
+                mc = self._mcap.loc[s].reindex(fc.X.index)
+                m = u.notna() & mc.notna() & (fc.d > 0)
+                out = (float(((f[ok] ** 2) / v[ok]).mean()),
+                       float(np.average(u[m] ** 2 / fc.d[m], weights=mc[m])) if m.sum() else np.nan)
+        self._bias_cache[s] = out
+        return out
+
+    def raw_forecast(self, t: pd.Timestamp) -> Forecast | None:
+        if t not in self._raw:
+            self._raw[t] = self._forecast(t)
+        return self._raw[t]
+
+    def _forecast(self, t: pd.Timestamp) -> Forecast | None:
         g = self.panel[self.panel.date == t].dropna(subset=['mcap'])
         hist_f = self.factor_returns.loc[:t].iloc[:-1]       # returns of month t are not known at t
         if len(hist_f) < MIN_MONTHS or g.empty:

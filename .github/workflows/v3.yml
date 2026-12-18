@@ -6,7 +6,7 @@ on:
     - cron: '23 14 3 * *'      # monthly, after month-end data: updates the live paper portfolio
   push:
     branches: [v3-factor-lab]
-    paths: [alphalab/v3/**, scripts/v3_*.py, .github/workflows/v3.yml, docs/v3_protocol*.md]
+    paths: [alphalab/v3/**, scripts/v3_*.py, .github/workflows/v3.yml, docs/v3_*protocol*.md]
 permissions:
   contents: write
 concurrency:
@@ -40,6 +40,10 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - name: Round 2 (docs/v3_protocol_round2.md)
         run: python scripts/v3_round2.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      - name: v3.1 (docs/v3_1_protocol.md)
+        run: python scripts/v3_1.py
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       - name: Data audit

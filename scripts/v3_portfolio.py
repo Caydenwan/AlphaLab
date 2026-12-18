@@ -62,7 +62,7 @@ def composite(g: pd.DataFrame, sel: list[str]) -> pd.Series:
 def run() -> None:
     assert SELECTED, 'freeze SELECTED after the design stage'
     p = load()
-    res = backtest(p.copy(), SELECTED)
+    res = backtest(p.copy(), SELECTED, live_from='2026-12-31')    # round 1 also runs live (secondary, frozen)
     (OUT / 'portfolio.json').write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != 'series'}, indent=1))
     # Sensitivity, not a test: the frozen choice came from the selection rule on the data as it was then. After the
@@ -75,12 +75,17 @@ def run() -> None:
         print('rule rerun', rule, json.dumps(alt['holdout']))
 
 
-def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None) -> dict:
-    """Monthly optimised portfolio with the risk model on STYLES and a composite of `selected`."""
+def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None, v31: bool = False) -> dict:
+    """Monthly optimised portfolio with the risk model on STYLES and a composite of `selected`.
+
+    v31=True (docs/v3_1_protocol.md): the selected signals join the risk model's styles, volatility regime
+    adjustment is on, and every risk style outside the alpha is held within +/- 0.10 active exposure."""
     SELECTED = selected
-    for c in STYLES + list(selected):
+    styles = list(dict.fromkeys(STYLES + list(selected))) if v31 else STYLES
+    neutral = {k: 0.10 for k in styles if k not in selected} if v31 else None
+    for c in styles:
         p[c] = p[c].fillna(0.0)
-    rm = risk.RiskModel(p, STYLES)
+    rm = risk.RiskModel(p, styles, vra=v31)
     live = {}
     dates = sorted(p.date.unique())
     rows, prev = [], pd.Series(dtype=float)
@@ -94,7 +99,7 @@ def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None)
         bench = g['mcap'] / g['mcap'].sum()
         z = composite(g, SELECTED)
         prev_drift = prev.reindex(g.index).fillna(0.0)
-        w = optimize.solve(z, bench, fc, prev_drift, g['industry'])
+        w = optimize.solve(z, bench, fc, prev_drift, g['industry'], neutral=neutral)
         if live_from and t >= pd.Timestamp(live_from):
             live[str(t.date())] = {'weights': {k: round(float(v), 6) for k, v in w[w > 1e-4].items()},
                                    'benchmark': {k: round(float(v), 6) for k, v in bench[bench > 1e-4].items()}}
@@ -112,7 +117,7 @@ def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None)
         rows.append({'date': t, 'port': r_p - cost, 'bench': r_b, 'active': r_p - cost - r_b, 'gross_active': r_p - r_b,
                      'turnover': turnover, 'te_forecast': te_fc, 'n_hold': int((w > 1e-4).sum()), 'n_univ': len(g),
                      'missing_fwd': int(g['fwd'].isna().sum()),
-                     **{f'exp_{k}': float(x_act.get(k, 0.0)) for k in STYLES}, **{f'att_{k}': v for k, v in attrib.items()}})
+                     **{f'exp_{k}': float(x_act.get(k, 0.0)) for k in styles}, **{f'att_{k}': v for k, v in attrib.items()}})
         bias['benchmark'].append(r_b / np.sqrt(fc.var(bench)))
         bias['active'].append((r_p - r_b) / te_fc if te_fc > 0 else np.nan)
         for _ in range(20):
@@ -145,7 +150,7 @@ def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None)
     res = {'selected': SELECTED, 'first_month': str(R.index[0].date()),
            'design': stats(R.loc[:DESIGN[1]]), 'holdout': stats(R.loc[HOLDOUT:]), 'full': stats(R),
            'attribution_holdout_ann': {c[4:]: float(R.loc[HOLDOUT:, c].mean() * 12) for c in att_cols},
-           'avg_active_exposure_holdout': {k: float(R.loc[HOLDOUT:, f'exp_{k}'].mean()) for k in STYLES},
+           'avg_active_exposure_holdout': {k: float(R.loc[HOLDOUT:, f'exp_{k}'].mean()) for k in styles},
            'bias': {k: {'stat': float(np.nanstd(v)), 'n': int(np.isfinite(v).sum())} for k, v in bias.items()},
            'benchmark_check': {'corr_with_sp500': float(check.corr().iloc[0, 1]), 'bench_ann': float(check['bench'].mean() * 12),
                                'sp500_price_ann': float(check['index'].mean() * 12), 'te_vs_sp500': float((check['bench'] - check['index']).std() * np.sqrt(12))},
@@ -153,6 +158,13 @@ def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None)
            'series': {'date': [str(d.date()) for d in R.index], 'active': R['active'].round(6).tolist(),
                       'port': R['port'].round(6).tolist(), 'bench': R['bench'].round(6).tolist(), 'te_forecast': R['te_forecast'].round(6).tolist()}}
     res['live'] = live
+    if live_from:
+        L = R.loc[pd.Timestamp(live_from):]
+        res['live_stats'] = stats(L) if len(L) >= 2 else {'months': int(len(L)), 'active': L['active'].round(6).tolist()}
+        lb = [x for d, x in zip(R.index, bias['active']) if d >= pd.Timestamp(live_from)]
+        res['live_bias'] = {'stat': float(np.nanstd(lb)) if len(lb) >= 2 else None, 'n': len(lb)}
+    if v31:
+        res['vra_lambdas'] = {str(k.date()): [round(a, 4), round(b2, 4)] for k, (a, b2) in rm.lambdas.items()}
     return res
 
 

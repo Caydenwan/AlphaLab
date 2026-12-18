@@ -68,3 +68,27 @@ def test_optimizer_respects_constraints():
 
 def test_industry_mapping():
     assert risk.industry(7372) == 'Tech' and risk.industry(6021) == 'Finance' and risk.industry(None) == 'Other'
+
+
+def test_vra_scales_up_when_realised_risk_exceeds_forecast():
+    """Factor returns that suddenly become 3x more volatile should lift lambda above 1."""
+    import numpy as np
+    import pandas as pd
+    from alphalab.v3 import risk
+    rng = np.random.default_rng(3)
+    rows = []
+    dates = pd.date_range('2000-01-31', periods=90, freq='ME')
+    tick = [f'S{i}' for i in range(80)]
+    expo = rng.normal(size=80)
+    for k, t in enumerate(dates):
+        scale = 1.0 if k < 60 else 3.0
+        f = rng.normal(0, 0.02 * scale)
+        r = expo * f + rng.normal(0, 0.03 * scale, 80)
+        for i, s in enumerate(tick):
+            rows.append({'date': t, 'ticker': s, 'industry': 'Tech' if i % 2 else 'Energy', 'mcap': 1e9 + i, 'A': expo[i], 'fwd': r[i]})
+    p = pd.DataFrame(rows)
+    rm = risk.RiskModel(p, ['A'], vra=True)
+    lf, ls = rm.vra_lambdas(dates[-1])
+    lf0, ls0 = rm.vra_lambdas(dates[58])
+    assert ls > 1.3 and ls0 < 1.15
+    assert rm.forecast(dates[-1]).d.mean() > rm.raw_forecast(dates[-1]).d.mean()

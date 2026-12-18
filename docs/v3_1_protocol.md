@@ -37,6 +37,6 @@ The selection is printed by a first run, frozen in `scripts/v3_1.py`, and commit
   (secondary, unchanged).
 * Each monthly run records the new weights and the realised active return of the months since.
 * Primary criterion, checked once after 36 live months: v3.1 active return Newey-West t >= 2. Power is low: with
-  a true IR of 0.5 the chance of t >= 2 after 36 months is about 13% (about 46% at IR 1.0), so a miss is not
+  a true IR of 0.5 the chance of t >= 2 after 36 months is about 13% (about 39% at IR 1.0), so a miss is not
   proof of no skill.
 * Risk check, every month: v3.1's live active bias statistic, against the band 1 +/- 1.96/sqrt(2n).
