@@ -83,7 +83,7 @@ def backtest(p: pd.DataFrame, selected: list[str], live_from: str | None = None,
     SELECTED = selected
     styles = list(dict.fromkeys(STYLES + list(selected))) if v31 else STYLES
     neutral = {k: 0.10 for k in styles if k not in selected} if v31 else None
-    for c in styles:
+    for c in dict.fromkeys(styles + list(selected)):     # as frozen: missing signal values count as 0
         p[c] = p[c].fillna(0.0)
     rm = risk.RiskModel(p, styles, vra=v31)
     live = {}

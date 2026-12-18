@@ -40,3 +40,19 @@ The selection is printed by a first run, frozen in `scripts/v3_1.py`, and commit
   a true IR of 0.5 the chance of t >= 2 after 36 months is about 13% (about 39% at IR 1.0), so a miss is not
   proof of no skill.
 * Risk check, every month: v3.1's live active bias statistic, against the band 1 +/- 1.96/sqrt(2n).
+
+## Results (2026-12-18)
+Selection: no signal met the rule (PROFIT: IC +0.014, t 1.48, positive in both halves; just under 1.5), so the
+pre-set fallback MOM + PROFIT was frozen in commit "v3.1: freeze SELECTED31" before the portfolio run.
+
+In-sample backtest 2013-01 to 2026-11 (not evidence): active +0.22%/yr, realised TE 2.6% (forecast 2.9%),
+t 0.30, turnover 0.9x/yr. 2018-2026 part: -0.26%/yr. Average active exposure: PROFIT +0.84, MOM +0.32, SIZE -0.09.
+Active bias statistic 0.89, at the lower edge of the band (0.893): after the fixes the model slightly
+overstates active risk, the safer direction. Volatility regime multiplier: 0.80 in 2013-14, 1.41 at end 2020.
+
+Diagnostic: round 2's five signals under the v3.1 risk model and constraints: active bias 1.01 (was 1.20),
+realised TE 2.8%, holdout -0.19%/yr (frozen round 2: -1.22%/yr). The misaligned risk model and the SIZE bet
+explain most of round 2's extra loss and its risk miss.
+
+Live: the first live weights are recorded by the run after the 2026-12-31 month end. Scheduled runs only fire
+from the default branch, so the live record starts once this work is merged into main.

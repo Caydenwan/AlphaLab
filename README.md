@@ -1,4 +1,49 @@
-# AlphaLab — Research V2
+# AlphaLab
+
+**Point-in-time S&P 500 factor research, a Barra-style risk model and benchmark-relative portfolio
+construction, run under pre-registered protocols, with a live paper portfolio from 2026-12-31.**
+
+Yunhao (Cayden) Wan · Independent research
+
+## V3 at a glance
+
+| Stage | What it does |
+|---|---|
+| Universe | Monthly S&P 500 constituents as they were at the time (fja05680/sp500); Yahoo prices; 26 same-company ticker renames mapped |
+| Fundamentals | SEC XBRL (frames + companyfacts), 120-day reporting lag, split-adjusted share counts, pre-reorganization CIKs merged |
+| Signals | 12: momentum, reversal, low vol, low beta, value, gross profitability, investment, industry-relative value, intangible-adjusted value, residual momentum, quality, SUE |
+| Evaluation | Rank IC with Newey-West t; design 2010-2017, holdout 2018-2026; Bonferroni bar t >= 2.24 for the second look |
+| Risk model | Monthly WLS cross-section, 12 industries + styles, EWMA covariance, shrunk specific risk, volatility regime adjustment (v3.1); checked with bias statistics |
+| Portfolio | cvxpy: max Grinold alpha minus 10 bp costs, TE <= 3%, +/-2% per stock, +/-3% per industry, long only; v3.1 adds +/-0.10 on styles outside the alpha |
+| Validation | Our factor spreads vs Ken French's CRSP big-cap factors: correlation 0.92 to 0.94 for value, momentum, reversal |
+
+## Results (holdout 2018-01 to 2026-11, active return vs our cap-weighted S&P 500)
+
+| Portfolio | Active/yr | t | Status |
+|---|---|---|---|
+| Round 1 (frozen fallback: MOM, VALUE, PROFIT, INVEST) | -0.35% | -0.28 | no edge |
+| Round 2 (frozen: 5 literature signals) | -1.22% | -0.94 | no edge |
+| Selection rule re-applied to corrected data (STR) | -2.80% | -2.12 | sensitivity only; reversal died in large caps |
+| Upper bound: same composites from French's CRSP big-cap factors | +0.5% / -0.1% | 0.21 / -0.03 | flat even with perfect data |
+
+**Finding:** in large-cap US stocks the classic anomalies carried no premium after 2018. French's own big-cap
+factors agree, so this is not a data artifact. The same composite had t 1.65 to 1.80 in 2000-2009.
+
+**v3.1** (the model that goes live) fixes the two construction problems the rounds exposed: the risk model now
+covers the alpha (round 2's active risk bias fell from 1.20 to 1.01 under the v3.1 model) and the unintended
+SIZE bet is gone. Its 2013-2026 backtest (+0.22%/yr, t 0.30) is in-sample and is not evidence; the monthly
+live record is the only test. See [v3.1 protocol](docs/v3_1_protocol.md),
+[V3 protocol and the four data corrections](docs/v3_protocol.md), [round 2](docs/v3_protocol_round2.md).
+
+```bash
+python scripts/v3_factors.py && python scripts/v3_portfolio.py design && python scripts/v3_portfolio.py run
+python scripts/v3_round2.py && python scripts/v3_1.py && python scripts/v3_validate.py && python scripts/v3_audit.py
+```
+Raw data is downloaded and cached in GitHub Actions, never committed; `results/v3/` holds the outputs.
+
+---
+
+## Research V2 (Ken French portfolios)
 
 **Research-first: signal discovery, risk-adjusted alpha and chronological validation.** The legacy browser interface is intentionally frozen; the new research engine is Python only.
 

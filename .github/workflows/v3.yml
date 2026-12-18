@@ -3,9 +3,9 @@ name: V3 factor lab
 on:
   workflow_dispatch:
   schedule:
-    - cron: '23 14 3 * *'      # monthly, after month-end data: updates the live paper portfolio
+    - cron: '23 14 3 * *'      # monthly, after month-end data: updates the live paper portfolio (schedules run only on main)
   push:
-    branches: [v3-factor-lab]
+    branches: [main, v3-factor-lab]
     paths: [alphalab/v3/**, scripts/v3_*.py, .github/workflows/v3.yml, docs/v3_*protocol*.md]
 permissions:
   contents: write
