@@ -26,7 +26,7 @@ CANDIDATES = list(dict.fromkeys(P.CANDIDATES + round2.SIGNALS))
 FALLBACK = ['MOM', 'PROFIT']
 LIVE_FROM = '2026-12-31'
 T_MIN = 1.5
-SELECTED31 = None     # frozen after stage 1, before stage 2
+SELECTED31 = ['MOM', 'PROFIT']   # frozen 2026-12-18: no signal met the rule (PROFIT t 1.48 < 1.5), so the pre-set fallback
 
 
 def select(p: pd.DataFrame) -> dict:
