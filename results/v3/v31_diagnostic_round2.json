@@ -1,0 +1,36 @@
+{
+ "what": "round 2's five signals with the v3.1 risk model and constraints (round 2 itself stays frozen)",
+ "holdout": {
+  "months": 106,
+  "active_ann": -0.0018768002471401216,
+  "te_realised": 0.028091407510638027,
+  "ir": -0.06681047385857722,
+  "t_nw": -0.18115520604788832,
+  "gross_active_ann": -0.0007160126971975369,
+  "turnover_ann": 1.1607875499425813,
+  "te_forecast_avg": 0.028298051343160043,
+  "max_relative_dd": -0.11066857539787223,
+  "port_ann": 0.14045019752846327,
+  "bench_ann": 0.14232699777560337,
+  "holdings_avg": 64.36792452830188,
+  "universe_avg": 458.2641509433962
+ },
+ "bias": {
+  "benchmark": {
+   "stat": 0.9305674499548364,
+   "n": 167
+  },
+  "active": {
+   "stat": 1.0127474310876,
+   "n": 167
+  },
+  "random": {
+   "stat": 0.9602335094791549,
+   "n": 3340
+  }
+ },
+ "bias_band_95": [
+  0.8927535715877417,
+  1.1072464284122583
+ ]
+}
